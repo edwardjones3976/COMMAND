@@ -93,6 +93,8 @@ fun VoiceDebriefScreen(
     onCreateMission: (title: String, firstStep: String) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
+    val transcriptionFailedMessage = stringResource(R.string.studio_transcription_failed)
+    val copiedToastMessage = stringResource(R.string.transcribe_copied_toast)
     val scope = rememberCoroutineScope()
     val recordingState by recorder.state.collectAsState()
     var transcriptionState by remember { mutableStateOf<TranscriptionState>(TranscriptionState.Idle) }
@@ -144,7 +146,7 @@ fun VoiceDebriefScreen(
                     transcriptionState = TranscriptionState.Transcribing
                     val result = repository.transcribeAudio(completed.wavBytes, uploadApproved = true)
                     result.fold(onSuccess = { transcriptionState = TranscriptionState.Success(it) },
-                        onFailure = { transcriptionState = TranscriptionState.Error(context.getString(R.string.studio_transcription_failed)) })
+                        onFailure = { transcriptionState = TranscriptionState.Error(transcriptionFailedMessage) })
                 }
             }) { Text(stringResource(R.string.studio_upload_confirm)) } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmUpload = false }) { Text(stringResource(R.string.editor_cancel)) } })
@@ -400,7 +402,7 @@ fun VoiceDebriefScreen(
                                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                             val clip = ClipData.newPlainText("Command Notes", "${notes.executiveSummary}\n\n${notes.actionDirectives.joinToString("\n- ")}")
                                             clipboard.setPrimaryClip(clip)
-                                            Toast.makeText(context, context.getString(R.string.transcribe_copied_toast), Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, copiedToastMessage, Toast.LENGTH_SHORT).show()
                                         },
                                         modifier = Modifier.testTag(VoiceDebriefTags.COPY_BUTTON),
                                     ) {

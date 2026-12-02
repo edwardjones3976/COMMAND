@@ -1,6 +1,9 @@
 package com.command.cloud
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -46,6 +49,10 @@ class VoiceAudioRecorder(private val context: Context) {
         stopRequested.set(false)
         var recorder: AudioRecord? = null
         try {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                _state.value = RecordingState.Error("Microphone permission required")
+                return@withContext
+            }
             val size = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
             require(size > 0) { "Audio hardware buffer unavailable" }
             recorder = AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT, size * 2)
@@ -71,6 +78,8 @@ class VoiceAudioRecorder(private val context: Context) {
         } catch (cancelled: CancellationException) {
             _state.value = RecordingState.Idle
             throw cancelled
+        } catch (_: SecurityException) {
+            if (!discard.get()) _state.value = RecordingState.Error("Microphone permission required")
         } catch (failure: Exception) {
             if (!discard.get()) _state.value = RecordingState.Error("Recording could not be completed")
         } finally {
