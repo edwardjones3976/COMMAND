@@ -111,7 +111,8 @@ class EditorActions(
 )
 
 @Composable
-fun MissionEditorRoute(onDone: () -> Unit, viewModel: MissionEditorViewModel = hiltViewModel()) {
+fun MissionEditorRoute(onDone: () -> Unit, viewModel: MissionEditorViewModel = hiltViewModel(), initialTitle: String? = null, initialAction: String? = null) {
+    LaunchedEffect(initialTitle, initialAction) { if (initialTitle != null || initialAction != null) viewModel.seedDraft(initialTitle.orEmpty(), initialAction.orEmpty()) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val testStarted = stringResource(R.string.editor_test_started)

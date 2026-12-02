@@ -245,6 +245,83 @@ class MissionRepository @Inject constructor(
         refreshConflicts(now)
     }
 
+    suspend fun effectiveProfile(missionId: String) = db.missions().get(missionId)?.let { profiles.resolve(it) }
+
+    suspend fun conflictPartner(id: String): String? = db.calendarDao().conflicts().firstOrNull { it.occA == id || it.occB == id }?.let { if (it.occA == id) it.occB else it.occA }
+
+    /** Explicit series-scope merge; state and mission edits commit before any alarm cancellation. */
+    suspend fun resolveConflict(strategy: ConflictStrategy, primaryId: String, secondaryId: String): Boolean = writes.withLock {
+        if (primaryId == secondaryId) return@withLock false
+        val now = clock.nowMs()
+        var removed: List<com.command.data.db.OccurrenceRow> = emptyList()
+        var moved: String? = null
+        val changed = occurrences.inTransaction(EventSource.USER) { tx ->
+            val a = db.occurrences().get(primaryId) ?: return@inTransaction false
+            val b = db.occurrences().get(secondaryId) ?: return@inTransaction false
+            val ma = db.missions().get(a.missionId) ?: return@inTransaction false
+            val mb = db.missions().get(b.missionId) ?: return@inTransaction false
+            if (ma.id == mb.id || ma.deletedAt != null || mb.deletedAt != null || ma.source != MissionSource.MANUAL || mb.source != MissionSource.MANUAL) return@inTransaction false
+            if (a.state !in listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED) || b.state !in listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED)) return@inTransaction false
+            if (db.calendarDao().conflicts().none { (it.occA == primaryId && it.occB == secondaryId) || (it.occA == secondaryId && it.occB == primaryId) }) return@inTransaction false
+            when (strategy) {
+                ConflictStrategy.COINCIDE -> db.settings().put(com.command.data.db.SettingRow("accepted_overlap:${a.id}:${b.id}:${a.scheduledAtUtc}:${b.scheduledAtUtc}", "true"))
+                ConflictStrategy.BLEND, ConflictStrategy.MERGE -> {
+                    val title = if (strategy == ConflictStrategy.BLEND) "${ma.title} & ${mb.title}" else "${ma.title}/${mb.title}"
+                    val action = if (strategy == ConflictStrategy.BLEND) "${ma.firstAction}; ${mb.firstAction}" else ma.firstAction
+                    db.missions().update(ma.copy(title = title, firstAction = action, syncRev = ma.syncRev + 1, syncDirty = true))
+                    db.missions().softDelete(mb.id, now)
+                    removed = occurrences.removeUnfiredRows(unfiredIds(mb.id, emptySet(), now, futureOnly = false, includeDelayed = true), EventSource.USER)
+                }
+                ConflictStrategy.BREAK, ConflictStrategy.MOVE -> {
+                    // Per-occurrence exceptions for a recurring mission need a schema-supported editor, never a silently reverted move.
+                    if (mb.startKind != StartKind.ONE_OFF) return@inTransaction false
+                    val duration = ma.durationMin * 60_000L
+                    if (duration <= 0) return@inTransaction false
+                    if (strategy == ConflictStrategy.BREAK && (ma.startKind != StartKind.ONE_OFF || ma.durationMin < 2)) return@inTransaction false
+                    val at = a.scheduledAtUtc + if (strategy == ConflictStrategy.BREAK) (ma.durationMin / 2) * 60_000L else duration
+                    if (at <= now || !tx.reschedule(b.id, at, b.zoneId)) return@inTransaction false
+                    if (strategy == ConflictStrategy.BREAK) {
+                        db.missions().update(ma.copy(durationMin = ma.durationMin / 2, syncRev = ma.syncRev + 1, syncDirty = true))
+                    }
+                    db.missions().update(mb.copy(startAtUtc = at,
+                        durationMin = if (strategy == ConflictStrategy.BREAK) ma.durationMin - ma.durationMin / 2 else mb.durationMin,
+                        syncRev = mb.syncRev + 1, syncDirty = true))
+                    moved = b.id
+                }
+            }
+            true
+        }
+        if (changed) {
+            occurrences.cancelAlarms(removed)
+            moved?.let { occurrences.rearm(it) }
+            refreshConflicts(now)
+        }
+        changed
+    }
+
+    /** Coaching may change manual mission wording, never a calendar-owned event or empty action. */
+    suspend fun updateTacticalParameters(missionId: String, flexibility: Flexibility, firstAction: String,
+        intensity: Int? = null, handshake: com.command.domain.dials.HandshakeMode? = null) = writes.withLock {
+        db.withTransaction {
+            val mission = db.missions().get(missionId) ?: return@withTransaction
+            if (mission.deletedAt != null || mission.source != MissionSource.MANUAL || firstAction.isBlank()) return@withTransaction
+            var profileId = mission.profileId
+            if (intensity != null || handshake != null) {
+                val original = profiles.resolve(mission) ?: return@withTransaction
+                val id = "studio_mission_${mission.id}"
+                val chain = handshake?.takeIf { it.built }?.let { mode ->
+                    ChainJson.encode(com.command.domain.dials.ChainSpec(com.command.domain.dials.ChainOp.SEQUENCE,
+                        listOf(com.command.domain.dials.StepSpec(mode, 3, 30, if (mode == com.command.domain.dials.HandshakeMode.HOLD) 5 else 0))))
+                } ?: original.handshakeChainJson
+                db.profiles().upsert(original.copy(id = id, name = mission.title, origin = com.command.domain.dials.PresetOrigin.CUSTOM,
+                    alertIntensity = intensity?.coerceIn(1, 5) ?: original.alertIntensity, handshakeChainJson = chain, isBuiltin = false))
+                profileId = id
+            }
+            db.missions().update(mission.copy(flexibility = flexibility, firstAction = firstAction.trim(), profileId = profileId,
+                syncRev = mission.syncRev + 1, syncDirty = true))
+        }
+    }
+
     /**
      * A real alarm a few seconds from now, through the whole path (alarm, service, lock screen, handshake), so a person
      * can hear and see what a ring will be like with this mission's title, first action and firmness. It belongs to one
@@ -372,6 +449,12 @@ class MissionRepository @Inject constructor(
         for (occ in coming) if (occ.missionId !in minutes) minutes[occ.missionId] = db.missions().get(occ.missionId)?.durationMin ?: 0
         val found = ConflictDetector.detect(coming.map { TimeInterval(it.id, it.scheduledAtUtc, it.scheduledAtUtc + minutes.getValue(it.missionId) * 60_000L) })
             .map { ConflictRow(it.a, it.b, it.kind) }
+            .filter { conflict ->
+                val a = coming.first { it.id == conflict.occA }
+                val b = coming.first { it.id == conflict.occB }
+                db.settings().get("accepted_overlap:${a.id}:${b.id}:${a.scheduledAtUtc}:${b.scheduledAtUtc}") != "true" &&
+                    db.settings().get("accepted_overlap:${b.id}:${a.id}:${b.scheduledAtUtc}:${a.scheduledAtUtc}") != "true"
+            }
         val dao = db.calendarDao()
         if (found.toSet() == dao.conflicts().toSet()) return
         db.withTransaction {

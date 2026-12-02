@@ -37,4 +37,5 @@
     <string name="reveille_friction_delay_recovery_title">Before you put it off</string>
     <string name="reveille_friction_delay_recovery_body">This is a fixed commitment. Starting a smaller step is still possible. Put it off anyway?</string>
     <string name="reveille_friction_delay_confirm">Put it off anyway</string>
+
 </resources>

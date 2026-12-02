@@ -423,10 +423,24 @@ class OccurrenceRepository @Inject constructor(
         command: OccurrenceCommand,
         source: EventSource,
         extras: ApplyExtras = ApplyExtras.NONE,
+    ): ApplyResult = applyAndRecord(occurrenceId, command, source, extras) {}
+
+    /** Records companion data in the same transaction, only after a legal transition.
+     * A thrown recording failure rolls back the transition; platform effects remain post-commit. */
+    suspend fun applyAndRecord(
+        occurrenceId: String,
+        command: OccurrenceCommand,
+        source: EventSource,
+        extras: ApplyExtras = ApplyExtras.NONE,
+        record: suspend (OccurrenceRow) -> Unit,
     ): ApplyResult = withContext(Dispatchers.Default) {
         lockOf(occurrenceId).withLock {
             val pending = ArrayList<Pending>()
-            val result = db.withTransaction { applyInTx(occurrenceId, command, source, extras, pending) }
+            val result = db.withTransaction {
+                val result = applyInTx(occurrenceId, command, source, extras, pending)
+                if (result is ApplyResult.Applied) record(result.occurrence)
+                result
+            }
             // What a rejected command queues is only the alarm of a Fire that came for a time since moved.
             if (result is ApplyResult.Applied || pending.isNotEmpty()) runEffects(pending, source)
             result

@@ -43,4 +43,5 @@
     <string name="detail_technical_hide">Hide technical details</string>
     <string name="detail_technical_line">%1$s  %2$s</string>
     <string name="detail_technical_note">Everything recorded, as it was written: times, names of events and counts, never your own words. It stays on this phone.</string>
+
 </resources>

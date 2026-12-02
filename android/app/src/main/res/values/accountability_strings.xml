@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tactical Integrity & Accountability Ledger -->
+    <string name="accountability_integrity_badge">INTEGRITY %1$d%%</string>
+    <string name="accountability_integrity_title">Tactical Integrity &amp; Stakes</string>
+    <string name="accountability_rank_honor_guard">HONOR GUARD</string>
+    <string name="accountability_rank_disciplined">DISCIPLINED</string>
+    <string name="accountability_rank_probation">ON PROBATION</string>
+    <string name="accountability_rank_forfeited">COMPROMISED</string>
+    <string name="accountability_stake_contract_title">Accountability Contract</string>
+    <string name="accountability_stake_desc">Completion and forfeit affect your local integrity score only after the mission transition is accepted.</string>
+
+    <!-- Command Post (Active Focus Shield & Guided Routines) -->
+    <string name="command_post_title">COMMAND POST</string>
+    <string name="command_post_subtitle">ACTIVE MISSION EXECUTION</string>
+    <string name="command_post_focus_shield_on">FOCUS SHIELD: PINNED</string>
+    <string name="command_post_focus_shield_off">FOCUS SHIELD: NOT PINNED</string>
+    <string name="command_post_focus_shield_desc">Ask Android to pin this screen. System confirmation and unpin controls still apply. Pinning ends when you leave this screen.</string>
+    <string name="command_post_step_station">Step 1: Clear Station &amp; Materials</string>
+    <string name="command_post_step_initiation">Step 2: First Action Execution</string>
+    <string name="command_post_step_deep_work">Step 3: Sustained Tactical Focus</string>
+    <string name="command_post_step_label">PHASE %1$d OF %2$d</string>
+    <string name="command_post_timer_remaining">%1$02d:%2$02d REMAINING</string>
+    <string name="command_post_body_double_status">LOCAL FOCUS GUIDE</string>
+    <string name="command_post_body_double_pulse">Self-paced focus. No monitoring or verbal check-in is active.</string>
+    <string name="command_post_btn_submit_proof">Attach evidence</string>
+    <string name="command_post_btn_seal_mission">Complete Mission (+5 pts)</string>
+    <string name="command_post_btn_emergency_exit">Request Tactical Waiver</string>
+    <string name="command_post_proof_verified">Self-reported evidence noted locally</string>
+    <string name="command_post_proof_none">No evidence attached yet</string>
+
+    <!-- Evidence Verification Dialog -->
+    <string name="evidence_dialog_title">Local evidence</string>
+    <string name="evidence_dialog_desc">High-level accountability requires proof before check-off. Attach a photo of your workspace or confirm deliverable status.</string>
+    <string name="evidence_type_photo">Photo selection</string>
+    <string name="evidence_type_statement">Deliverable Statement</string>
+    <string name="evidence_photo_captured">Workspace photo captured (%1$s)</string>
+    <string name="evidence_btn_capture_photo">Select photo locally</string>
+    <string name="evidence_statement_hint">Describe exactly what deliverable was created...</string>
+    <string name="evidence_btn_confirm">Attach and report complete</string>
+    <string name="evidence_btn_cancel">Return to Mission</string>
+
+    <!-- Penance Handshake & Forfeit Dispatch -->
+    <string name="penance_dialog_title">Mission Forfeit Warning</string>
+    <string name="penance_dialog_desc">Request a 15-minute delay or skip this occurrence. Skipping deducts 20 local integrity points only if allowed by its rules. No report is sent to anyone.</string>
+    <string name="penance_option_challenge">Request 15-minute delay</string>
+    <string name="penance_option_forfeit">Skip occurrence (-20 points)</string>
+    <string name="penance_challenge_title">Confirm delay request</string>
+    <string name="penance_challenge_instructions">Type the phrase below to request a delay. Mission rules still apply:</string>
+    <string name="penance_phrase_target">DISCIPLINE EQUALS FREEDOM UNDER FIRE</string>
+    <string name="penance_btn_authenticate">Request delay</string>
+    <string name="penance_forfeit_dispatched">Contract forfeited. Integrity updated.</string>
+    <string name="penance_btn_dispatch_partner">Dispatch Failure Report to Partner</string>
+    <string name="penance_partner_dispatch_text">[COMMAND ALERT] Mission Forfeit: I failed my commitment to \"%1$s\" at %2$s. Verifiable evidence was not submitted.</string>
+    <string name="schedule_enter_command_post">ENTER COMMAND POST</string>
+    <string name="evidence_photo_selected">Photo selected. It will be saved privately on this device.</string>
+    <string name="evidence_photo_save_failed">Could not save the selected photo locally. Pick another image or enter a statement.</string>
+    <string name="offline_debrief_title">Offline Debrief Notes</string>
+    <string name="offline_debrief_dictate">On-device dictation</string>
+    <string name="offline_debrief_input_hint">Dictate or type your debrief summary and next actions...</string>
+    <string name="offline_debrief_build_notes">Structure offline notes</string>
+    <string name="offline_debrief_notes_badge">OFFLINE LOCAL DEBRIEF · NO UPLOAD</string>
+<string name="command_post_open_mission">Open command post: %1$s</string>
+<string name="command_post_action_rejected">This action could not be saved or is not allowed for the current mission state. Return to the follow-up screen to review its options.</string>
+<string name="studio_coaching_title">Coaching brief</string>
+<string name="studio_coaching_scope">Review the first action for upcoming manual missions. Calendar-owned entries are not changed. No audio is recorded or sent.</string>
+<string name="studio_coaching_action">First action</string>
+<string name="studio_coaching_save">Save first actions</string>
+<string name="studio_delete_named">Delete %1$s and all its future repeats? Existing history is kept.</string>
+<string name="studio_local_guidance">Prepare your space, take the first action, then continue your focus block.</string>
+<string name="studio_integrity_status">Local integrity: %1$d / 100 · %2$s</string>
+
+<string name="studio_debrief_exit">Discard this debrief?</string>
+<string name="studio_debrief_ephemeral">This recording and these notes are temporary and are cleared when you leave or the app is recreated. Copy notes you want to keep. Recording is limited to five minutes.</string>
+<string name="studio_debrief_discard">Discard and leave</string>
+<string name="studio_upload_title">Send recording for transcription</string>
+<string name="studio_upload_description">Send this audio recording to Google Firebase AI for transcription and action-note extraction? The recording may contain private information. Nothing is uploaded unless you confirm.</string>
+<string name="studio_upload_confirm">Send this recording</string>
+<string name="studio_transcription_unconfigured">Cloud transcription is disabled until a supported model, Firebase project and service access are configured and verified.</string>
+<string name="studio_transcription_failed">Transcription could not be completed. Your recording remains available until you leave.</string>
+<string name="studio_conflict_scope">Blend or Merge changes %1$s and archives the entire mission %2$s, including all future repeats. History remains. Move changes a one-off secondary mission. Break requires both missions to be one-off and replaces their durations with two adjacent halves of the first mission block. Recurring and calendar-owned moves must use their editor.</string>
+<string name="studio_conflict_problem">This conflict changed or the selected operation is unsupported for these missions. Calendar-owned missions are read-only; recurring moves must use the mission editor.</string>
+</resources>

@@ -18,12 +18,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.command.calendar.CalendarSourcesRoute
 import com.command.consents.ConsentCenterRoute
+import com.command.domain.dials.HandshakeMode
 import com.command.detail.OccurrenceDetailRoute
 import com.command.editor.MissionEditorRoute
 import com.command.followup.FollowUpRoute
 import com.command.handshake.HandshakeEditorRoute
 import com.command.handshake.HandshakeProfilesRoute
 import com.command.handshake.RegisterTokenRoute
+import com.command.handshake.RegisterTokenViewModel
 import com.command.history.HistoryRoute
 import com.command.onboarding.FirstMissionRoute
 import com.command.onboarding.PermissionsRoute
@@ -39,6 +41,12 @@ import com.command.settings.SettingsRoute
 import com.command.yourdata.DataRoute
 
 object Routes {
+    const val PROFILE_SETUP = "profile_setup"
+    const val ALERT_PRESET = "alert_preset"
+    const val VOICE_DEBRIEF = "voice_debrief"
+    const val MISSIONS = "missions"
+    const val COMMAND_POST_PATTERN = "command_post/{id}"
+    fun commandPost(id: String) = "command_post/$id"
     const val WELCOME = "welcome"
     const val PERMISSIONS = "permissions"
     const val FIRST_MISSION = "first_mission"
@@ -54,8 +62,25 @@ object Routes {
     const val RULES = "activity_rules"
     const val REST_WINDOWS = "rest_windows"
 
-    /** The codes that a handshake step which scans a code checks against. */
-    const val REGISTER_TOKEN = "register-token"
+    private const val REGISTER_TOKEN_BASE = "register-token"
+
+    /**
+     * The codes that a handshake step which scans a code checks against (mode QR, the default), or the tags that a step which touches a tag
+     * checks against (mode NFC). The mode is read by [com.command.handshake.RegisterTokenViewModel]; anything else is the codes.
+     */
+    const val REGISTER_TOKEN = "$REGISTER_TOKEN_BASE?${RegisterTokenViewModel.ARG_MODE}={${RegisterTokenViewModel.ARG_MODE}}"
+
+    /** The route with no mode, as the profiles list and any older caller have it: the codes. */
+    const val REGISTER_TOKEN_BARE = REGISTER_TOKEN_BASE
+
+    fun registerToken(mode: HandshakeMode): String = "$REGISTER_TOKEN_BASE?${RegisterTokenViewModel.ARG_MODE}=${mode.name}"
+
+    val registerTokenArguments = listOf(
+        navArgument(RegisterTokenViewModel.ARG_MODE) {
+            type = NavType.StringType
+            defaultValue = HandshakeMode.QR.name
+        },
+    )
     const val ARG_ID = "id"
     private const val HANDSHAKE_EDITOR = "handshake"
     private const val DIALS = "dials"
@@ -128,10 +153,23 @@ private fun CommandNavHost(
         }
         composable(Routes.PERMISSIONS) {
             PermissionsRoute(
+                finishOnContinue = false,
                 onContinue = {
-                    navController.navigate(Routes.FIRST_MISSION) { popUpTo(Routes.WELCOME) { inclusive = true } }
+                    navController.navigate(Routes.PROFILE_SETUP)
                 },
             )
+        }
+        composable(Routes.PROFILE_SETUP) {
+            val setup: com.command.onboarding.StudioSetupViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+            com.command.onboarding.ProfileSetupScreen { coach, callSign ->
+                setup.saveProfile(coach, callSign) { navController.navigate(Routes.ALERT_PRESET) }
+            }
+        }
+        composable(Routes.ALERT_PRESET) {
+            val setup: com.command.onboarding.StudioSetupViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+            com.command.onboarding.AlertPresetScreen(onArmSystem = {}, onArmSettings = { preset, handshake ->
+                setup.arm(preset, handshake) { navController.navigate(Routes.FIRST_MISSION) { popUpTo(Routes.WELCOME) { inclusive = true } } }
+            })
         }
         composable(Routes.FIRST_MISSION) {
             val toSchedule = { navController.navigate(Routes.SCHEDULE) { popUpTo(Routes.FIRST_MISSION) { inclusive = true } } }
@@ -153,7 +191,37 @@ private fun CommandNavHost(
                 onOpenConsents = { navController.navigate(Routes.CONSENTS) },
                 onOpenHistory = { navController.navigate(Routes.HISTORY) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenMissions = { navController.navigate(Routes.MISSIONS) },
+                onOpenCalendars = { navController.navigate(Routes.CALENDARS) },
+                onOpenProfiles = { navController.navigate(Routes.PROFILES) },
+                onOpenHandshakes = { navController.navigate(Routes.HANDSHAKES) },
+                onOpenRules = { navController.navigate(Routes.RULES) },
+                onOpenRestWindows = { navController.navigate(Routes.REST_WINDOWS) },
+                onOpenData = { navController.navigate(Routes.DATA) },
+                onOpenTranscribe = { navController.navigate(Routes.VOICE_DEBRIEF) },
+                onOpenCommandPost = { navController.navigate(Routes.commandPost(it)) },
             )
+        }
+        composable(Routes.VOICE_DEBRIEF) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val recorder = androidx.compose.runtime.remember { com.command.cloud.VoiceAudioRecorder(context) }
+            val repository = androidx.compose.runtime.remember { com.command.cloud.AudioTranscriptionRepository(context) }
+            com.command.cloud.VoiceDebriefScreen(onBack = { navController.popBackStack() }, recorder = recorder, repository = repository,
+                onCreateMission = { title, action ->
+                    navController.navigate(Routes.editor())
+                    navController.currentBackStackEntry?.savedStateHandle?.set("studio_draft_title", title)
+                    navController.currentBackStackEntry?.savedStateHandle?.set("studio_draft_action", action)
+                })
+        }
+        composable(Routes.MISSIONS) {
+            com.command.schedule.MissionsRoute(
+                onBack = { navController.popBackStack() },
+                onOpenEditor = { navController.navigate(Routes.editor(it)) },
+                onAddNewMission = { navController.navigate(Routes.editor()) },
+            )
+        }
+        composable(Routes.COMMAND_POST_PATTERN, arguments = listOf(navArgument(Routes.ARG_ID) { type = NavType.StringType })) { entry ->
+            com.command.accountability.CommandPostRoute(entry.arguments?.getString(Routes.ARG_ID).orEmpty(), onBack = { navController.popBackStack() })
         }
         composable(Routes.HISTORY) {
             HistoryRoute(onBack = { navController.popBackStack() }, onOpenOccurrence = { navController.navigate(Routes.detail(it)) })
@@ -178,10 +246,10 @@ private fun CommandNavHost(
             HandshakeProfilesRoute(
                 onBack = { navController.popBackStack() },
                 onEdit = { navController.navigate(Routes.handshakeEditor(it)) },
-                onOpenCodes = { navController.navigate(Routes.REGISTER_TOKEN) },
+                onOpenCodes = { navController.navigate(Routes.REGISTER_TOKEN_BARE) },
             )
         }
-        composable(Routes.REGISTER_TOKEN) { RegisterTokenRoute(onBack = { navController.popBackStack() }) }
+        composable(Routes.REGISTER_TOKEN, arguments = Routes.registerTokenArguments) { RegisterTokenRoute(onBack = { navController.popBackStack() }) }
         composable(
             Routes.HANDSHAKE_EDITOR_PATTERN,
             arguments = listOf(navArgument(Routes.ARG_ID) { type = NavType.StringType }),
@@ -189,7 +257,7 @@ private fun CommandNavHost(
             HandshakeEditorRoute(
                 profileId = entry.arguments?.getString(Routes.ARG_ID).orEmpty(),
                 onBack = { navController.popBackStack() },
-                onOpenCodes = { navController.navigate(Routes.REGISTER_TOKEN) },
+                onOpenCodes = { mode -> navController.navigate(Routes.registerToken(mode)) },
             )
         }
         composable(Routes.PROFILES) {
@@ -243,8 +311,10 @@ private fun CommandNavHost(
                     defaultValue = null
                 },
             ),
-        ) {
-            MissionEditorRoute(onDone = { navController.popBackStack() })
+        ) { entry ->
+            MissionEditorRoute(onDone = { navController.popBackStack() },
+                initialTitle = entry.savedStateHandle.get<String>("studio_draft_title"),
+                initialAction = entry.savedStateHandle.get<String>("studio_draft_action"))
         }
     }
 }

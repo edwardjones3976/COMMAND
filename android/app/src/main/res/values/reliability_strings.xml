@@ -118,4 +118,5 @@
     <!-- Phone maker -->
     <string name="reliability_maker_body">Some phone makers stop an app from starting after a restart unless it is allowed here, so alarms can vanish after a reboot. If that happens, allow COMMAND. This is a shortcut on a best-effort basis: the page may look different on your model.</string>
     <string name="reliability_maker_action">Open autostart settings</string>
+
 </resources>

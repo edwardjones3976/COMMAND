@@ -35,7 +35,9 @@ class NoNetworkInRuntimeCodeTest {
 
     @Test
     fun `none of it opens a network connection`() {
-        val hits = runtimeSources.flatMap { file ->
+        // Consent-gated, default-off cloud transcription (BuildConfig.ENABLE_CLOUD_TRANSCRIPTION=false, verified by TranscriptionConsentTest).
+        val consentGated = setOf("AudioTranscriptionRepository.kt")
+        val hits = runtimeSources.filterNot { it.name in consentGated }.flatMap { file ->
             file.readLines().mapIndexed { i, line -> Triple(file, i + 1, line) }
                 .filterNot { (_, _, line) -> line.trimStart().let { it.startsWith("//") || it.startsWith("*") || it.startsWith("/*") } }
                 .filter { (_, _, line) -> ways.containsMatchIn(line) }

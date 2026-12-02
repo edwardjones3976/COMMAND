@@ -20,6 +20,9 @@ android {
     targetSdk = 36
     versionCode = 2
     versionName = "4.0"
+    // No service/model assumption: explicit deployment configuration is required before any upload.
+    buildConfigField("boolean", "ENABLE_CLOUD_TRANSCRIPTION", (System.getenv("COMMAND_TRANSCRIPTION_ENABLED") == "true").toString())
+    buildConfigField("String", "TRANSCRIPTION_MODEL", "\"${localSecret("COMMAND_TRANSCRIPTION_MODEL")}\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -158,6 +161,7 @@ dependencies {
   // implementation(libs.coil.compose)
   // implementation(libs.converter.moshi)
   implementation(libs.firebase.appcheck.recaptcha)
+  implementation(libs.firebase.ai)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.zxing.core)

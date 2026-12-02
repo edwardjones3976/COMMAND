@@ -3,6 +3,7 @@ package com.command.onboarding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -40,6 +42,12 @@ object OnboardingTags {
     const val FIRST_CREATE = "onboarding_first_create"
     const val FIRST_SKIP = "onboarding_first_skip"
     const val FIRST_DONE = "onboarding_first_done"
+    const val PROFILE_CALLSIGN = "onboarding_profile_callsign"
+    const val PROFILE_SAVE = "onboarding_profile_save"
+    const val PRESET_ARM = "onboarding_preset_arm"
+    const val PRESET_REVEILLE_MAX = "onboarding_preset_reveille_max"
+    const val PRESET_STEADY = "onboarding_preset_steady"
+    const val PRESET_NUDGE = "onboarding_preset_nudge"
 }
 
 /** The first thing a new install shows: what COMMAND does, and that the person stays in charge. */
@@ -64,7 +72,7 @@ fun WelcomeScreen(onContinue: () -> Unit) {
 }
 
 @Composable
-fun PermissionsRoute(onContinue: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel()) {
+fun PermissionsRoute(onContinue: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel(), finishOnContinue: Boolean = true) {
     val state by viewModel.permissions.collectAsStateWithLifecycle()
     val canAsk = (state as? PermissionsUiState.Ready)?.canAskNotifications ?: false
     val onFix = rememberFixHandler(canAsk, viewModel::onNotificationRequestResult)
@@ -75,7 +83,7 @@ fun PermissionsRoute(onContinue: () -> Unit, viewModel: OnboardingViewModel = hi
         onPauseOrDispose { }
     }
 
-    PermissionsScreen(state = state, onFix = onFix, onContinue = { viewModel.finish(onContinue) })
+    PermissionsScreen(state = state, onFix = onFix, onContinue = { if (finishOnContinue) viewModel.finish(onContinue) else onContinue() })
 }
 
 /**
@@ -107,6 +115,40 @@ fun PermissionsScreen(state: PermissionsUiState, onFix: (Fix) -> Unit, onContinu
                     }
                 }
             }
+
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val oemHelper = androidx.compose.runtime.remember { com.command.reliability.OemAutostart(context) }
+            val oemLink = androidx.compose.runtime.remember { oemHelper.find() }
+            if (oemLink != null) {
+                androidx.compose.material3.Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            stringResource(R.string.oem_autostart_banner_title),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                        Text(
+                            stringResource(R.string.oem_autostart_banner_body, oemLink.maker),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                        Button(
+                            onClick = {
+                                try {
+                                    context.startActivity(oemLink.intent)
+                                } catch (_: Exception) {}
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.oem_autostart_banner_action))
+                        }
+                    }
+                }
+            }
+
             Text(stringResource(R.string.onboarding_permissions_later), style = MaterialTheme.typography.bodyLarge)
             Button(
                 onClick = onContinue,
@@ -156,4 +198,158 @@ fun FirstMissionScreen(hasMissions: Boolean?, onCreate: () -> Unit, onSkip: () -
 fun FirstMissionRoute(onCreate: () -> Unit, onSkip: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel()) {
     val hasMissions by viewModel.hasMissions.collectAsStateWithLifecycle()
     FirstMissionScreen(hasMissions = hasMissions, onCreate = onCreate, onSkip = onSkip)
+}
+
+/** Step 3: Profile Setup */
+@Composable
+fun ProfileSetupScreen(
+    onContinue: (coachId: String, callSign: String) -> Unit,
+) {
+    var callSign by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("Operator 1") }
+    var selectedCoachId by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("pack_major_stone") }
+
+    Scaffold { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(R.string.onboarding_profile_title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.onboarding_profile_lead), style = MaterialTheme.typography.bodyLarge)
+
+            androidx.compose.material3.OutlinedTextField(
+                value = callSign,
+                onValueChange = { callSign = it },
+                label = { Text(stringResource(R.string.onboarding_profile_callsign_label)) },
+                modifier = Modifier.fillMaxWidth().testTag(OnboardingTags.PROFILE_CALLSIGN),
+                singleLine = true,
+            )
+
+            Text(stringResource(R.string.onboarding_profile_coach_label), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+
+            com.command.ui.spirit.TacticalCoachRosterCard(
+                activeFlexibility = com.command.domain.dials.Flexibility.RIGID,
+                selectedCoachOverrideId = selectedCoachId,
+                onSelectCoachOverride = { if (it != null) selectedCoachId = it },
+            )
+
+            Button(
+                onClick = { onContinue(selectedCoachId, callSign) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(OnboardingTags.PROFILE_SAVE),
+            ) {
+                Text(stringResource(R.string.onboarding_profile_save_continue), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+/** Step 4: Alert Preset & Reveille Max */
+@Composable
+fun AlertPresetScreen(
+    onArmSystem: () -> Unit,
+    onArmSettings: (String, String) -> Unit = { _, _ -> onArmSystem() },
+) {
+    var selectedPreset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("reveille_max") }
+    var selectedHandshake by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("hold") }
+
+    Scaffold { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(R.string.onboarding_preset_title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.onboarding_preset_lead), style = MaterialTheme.typography.bodyLarge)
+
+            // Reveille Max Option
+            androidx.compose.material3.Card(
+                onClick = { selectedPreset = "reveille_max" },
+                modifier = Modifier.fillMaxWidth().testTag(OnboardingTags.PRESET_REVEILLE_MAX),
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = if (selectedPreset == "reveille_max") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(R.string.onboarding_preset_reveille_max),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    )
+                    Text(stringResource(R.string.onboarding_preset_reveille_max_desc), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+
+            // Command Steady Option
+            androidx.compose.material3.Card(
+                onClick = { selectedPreset = "steady" },
+                modifier = Modifier.fillMaxWidth().testTag(OnboardingTags.PRESET_STEADY),
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = if (selectedPreset == "steady") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(R.string.onboarding_preset_steady),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    )
+                    Text(stringResource(R.string.onboarding_preset_steady_desc), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+
+            // Tactical Nudge Option
+            androidx.compose.material3.Card(
+                onClick = { selectedPreset = "nudge" },
+                modifier = Modifier.fillMaxWidth().testTag(OnboardingTags.PRESET_NUDGE),
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = if (selectedPreset == "nudge") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(R.string.onboarding_preset_nudge),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    )
+                    Text(stringResource(R.string.onboarding_preset_nudge_desc), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+
+            androidx.compose.material3.HorizontalDivider()
+
+            Text(
+                stringResource(R.string.onboarding_preset_custom_header),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                ),
+                color = MaterialTheme.colorScheme.primary,
+            )
+
+            Text(stringResource(R.string.onboarding_preset_handshake_label), style = MaterialTheme.typography.titleSmall)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                androidx.compose.material3.FilterChip(
+                    selected = selectedHandshake == "hold",
+                    onClick = { selectedHandshake = "hold" },
+                    label = { Text(stringResource(R.string.onboarding_preset_handshake_hold)) },
+                )
+                androidx.compose.material3.FilterChip(
+                    selected = selectedHandshake == "seq",
+                    onClick = { selectedHandshake = "seq" },
+                    label = { Text(stringResource(R.string.onboarding_preset_handshake_seq)) },
+                )
+                androidx.compose.material3.FilterChip(
+                    selected = selectedHandshake == "typing",
+                    onClick = { selectedHandshake = "typing" },
+                    label = { Text(stringResource(R.string.onboarding_preset_handshake_typing)) },
+                )
+            }
+
+            Button(
+                onClick = { onArmSettings(selectedPreset, selectedHandshake) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(OnboardingTags.PRESET_ARM),
+            ) {
+                Text(stringResource(R.string.onboarding_preset_arm_button), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
 }

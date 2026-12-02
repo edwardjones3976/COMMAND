@@ -122,6 +122,13 @@ class MissionEditorViewModel @Inject constructor(
         }
     }
 
+    private var seededDraft = false
+    fun seedDraft(title: String, action: String) {
+        if (missionId != null || seededDraft) return
+        seededDraft = true
+        _state.update { it.copy(title = title.take(500), firstAction = action.take(2000)) }
+    }
+
     private fun initial(): EditorState {
         // A new mission starts at the next full hour, on the phone's clock.
         val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(clock.nowMs()), clock.zone())

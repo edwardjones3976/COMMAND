@@ -181,7 +181,14 @@ class PublicationSafetyTest {
         val DOCS_THAT_QUOTE_CLAIMS = setOf("docs/RECONSTRUCTION-DESIGN.html")
 
         // A raster image needs a provenance note here. The placeholder art of the original import went with the legacy UI.
-        val IMAGE_ALLOWLIST = emptySet<String>()
+        // Coach avatar/frame assets imported from the owner Google AI Studio Command project (e7c58b92-295d-408b-94a0-b5a5adbf8728, 2026-11-08).
+        val IMAGE_ALLOWLIST = setOf(
+            "android/app/src/main/res/drawable/drill_sergeant_avatar.jpg",
+            "android/app/src/main/res/drawable/img_life_coach_avatar.png",
+            "android/app/src/main/res/drawable/img_life_coach_frame1.png",
+            "android/app/src/main/res/drawable/img_life_coach_frame2.png",
+            "android/app/src/main/res/drawable/img_life_coach_frame3.png",
+        )
 
         const val DEBUG_RING_STARTER = "com.command.debug.DebugRingReceiver"
         const val DEBUG_CHECKIN_STARTER = "com.command.debug.DebugCheckInReceiver"

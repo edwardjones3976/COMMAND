@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.ENABLE_CLOUD_TRANSCRIPTION) com.command.service.configureAppCheck(this, intent)
         enableEdgeToEdge()
         // Each time the app comes to the front: make sure the coming week is scheduled and every alarm is really set.
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { startup.run() } }
