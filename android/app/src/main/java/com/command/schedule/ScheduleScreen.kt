@@ -642,6 +642,14 @@ fun ScheduleScreen(
                                 style = MaterialTheme.typography.headlineLarge,
                                 modifier = Modifier.semantics { heading() },
                             )
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                TextButton(onClick = onOpenHistory, modifier = Modifier.heightIn(min = 48.dp).testTag(ScheduleTags.LINK_HISTORY)) { Text(stringResource(R.string.schedule_link_history)) }
+                                TextButton(onClick = onOpenReliability, modifier = Modifier.heightIn(min = 48.dp).testTag(ScheduleTags.LINK_RELIABILITY)) { Text(stringResource(R.string.schedule_link_reliability)) }
+                                TextButton(onClick = onOpenConsents, modifier = Modifier.heightIn(min = 48.dp).testTag(ScheduleTags.LINK_CONSENTS)) { Text(stringResource(R.string.schedule_link_consents)) }
+                            }
                         }
                     }
                     item {

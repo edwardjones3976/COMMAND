@@ -275,8 +275,11 @@ fun CommandPostScreen(
                             onCheckedChange = { requested ->
                                 if (requested) {
                                     pinRequested.value = true
-                                    val started = runCatching { activity?.startLockTask() }.isSuccess
-                                    onToggleFocusShield(started && manager.lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE)
+                                    val started = activity != null && runCatching { activity.startLockTask() }.isSuccess
+                                    if (!started) {
+                                        pinRequested.value = false
+                                        onToggleFocusShield(false)
+                                    }
                                 } else {
                                     if (pinRequested.value) runCatching { activity?.stopLockTask() }
                                     pinRequested.value = false
