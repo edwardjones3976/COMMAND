@@ -44,4 +44,5 @@
     <string name="followup_delayed_body">It will ring again at the new time.</string>
     <string name="followup_waiting_title">Nothing to answer yet</string>
     <string name="followup_waiting_body">It has not started, or it is ringing. Open the alarm from its notification.</string>
+
 </resources>

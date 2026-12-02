@@ -19,4 +19,54 @@
     <string name="onboarding_have_title">You already have missions</string>
     <string name="onboarding_have_lead">Your missions are still here. You can add more at any time.</string>
     <string name="onboarding_have_done">Done</string>
+<string name="onboarding_profile_title">Profile &amp; Coach Identity</string>
+    
+<string name="onboarding_profile_lead">COMMAND is tailored for intense focus and eliminating procrastination. Choose your coach and set your call sign.</string>
+    
+<string name="onboarding_profile_callsign_label">Operator Call Sign</string>
+    
+<string name="onboarding_profile_coach_label">Assigned Executive Coach</string>
+    
+<string name="onboarding_profile_save_continue">Save Profile &amp; Configure Alerts</string>
+
+    
+    
+<string name="onboarding_preset_title">Alert Intensity Preset</string>
+    
+<string name="onboarding_preset_lead">Select your alert intensity. Reveille Max is recommended for breaking inertia and demanding immediate action.</string>
+    
+<string name="onboarding_preset_reveille_max">Reveille MAX</string>
+    
+<string name="onboarding_preset_reveille_max_desc">Maximum attention capture. Loud persistent siren, spoken coach orders, and multi-stage verification challenge.</string>
+    
+<string name="onboarding_preset_steady">Command Steady</string>
+    
+<string name="onboarding_preset_steady_desc">Firm instructions, voice check-ins, and sustained button hold acknowledgment.</string>
+    
+<string name="onboarding_preset_nudge">Tactical Nudge</string>
+    
+<string name="onboarding_preset_nudge_desc">Gentle attention prompt with quick confirmation.</string>
+    
+<string name="onboarding_preset_custom_header">CUSTOMIZE PRESET PARAMETERS</string>
+    
+<string name="onboarding_preset_handshake_label">Deliberate Handshake Method</string>
+    
+<string name="onboarding_preset_handshake_hold">3-Second Sustained Hold</string>
+    
+<string name="onboarding_preset_handshake_seq">Sequence Challenge (1-2-3)</string>
+    
+<string name="onboarding_preset_handshake_typing">Typing Challenge</string>
+    
+<string name="onboarding_preset_arm_button">Arm COMMAND &amp; Launch</string>
+
+    
+    
+<string name="returning_status_check_title">COMMAND STATUS CHECK</string>
+    
+<string name="returning_status_check_desc">Welcome back. Keep your current alert settings, or open Profiles to review your active preset and coach.</string>
+    
+<string name="returning_status_keep">KEEP PRESET // REMAIN ARMED</string>
+    
+<string name="returning_status_switch">CHANGE PRESET</string>
+
 </resources>

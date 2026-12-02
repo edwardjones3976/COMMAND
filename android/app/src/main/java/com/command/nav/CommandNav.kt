@@ -41,6 +41,12 @@ import com.command.settings.SettingsRoute
 import com.command.yourdata.DataRoute
 
 object Routes {
+    const val PROFILE_SETUP = "profile_setup"
+    const val ALERT_PRESET = "alert_preset"
+    const val VOICE_DEBRIEF = "voice_debrief"
+    const val MISSIONS = "missions"
+    const val COMMAND_POST_PATTERN = "command_post/{id}"
+    fun commandPost(id: String) = "command_post/$id"
     const val WELCOME = "welcome"
     const val PERMISSIONS = "permissions"
     const val FIRST_MISSION = "first_mission"
@@ -147,10 +153,23 @@ private fun CommandNavHost(
         }
         composable(Routes.PERMISSIONS) {
             PermissionsRoute(
+                finishOnContinue = false,
                 onContinue = {
-                    navController.navigate(Routes.FIRST_MISSION) { popUpTo(Routes.WELCOME) { inclusive = true } }
+                    navController.navigate(Routes.PROFILE_SETUP)
                 },
             )
+        }
+        composable(Routes.PROFILE_SETUP) {
+            val setup: com.command.onboarding.StudioSetupViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+            com.command.onboarding.ProfileSetupScreen { coach, callSign ->
+                setup.saveProfile(coach, callSign) { navController.navigate(Routes.ALERT_PRESET) }
+            }
+        }
+        composable(Routes.ALERT_PRESET) {
+            val setup: com.command.onboarding.StudioSetupViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+            com.command.onboarding.AlertPresetScreen(onArmSystem = {}, onArmSettings = { preset, handshake ->
+                setup.arm(preset, handshake) { navController.navigate(Routes.FIRST_MISSION) { popUpTo(Routes.WELCOME) { inclusive = true } } }
+            })
         }
         composable(Routes.FIRST_MISSION) {
             val toSchedule = { navController.navigate(Routes.SCHEDULE) { popUpTo(Routes.FIRST_MISSION) { inclusive = true } } }
@@ -172,7 +191,37 @@ private fun CommandNavHost(
                 onOpenConsents = { navController.navigate(Routes.CONSENTS) },
                 onOpenHistory = { navController.navigate(Routes.HISTORY) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenMissions = { navController.navigate(Routes.MISSIONS) },
+                onOpenCalendars = { navController.navigate(Routes.CALENDARS) },
+                onOpenProfiles = { navController.navigate(Routes.PROFILES) },
+                onOpenHandshakes = { navController.navigate(Routes.HANDSHAKES) },
+                onOpenRules = { navController.navigate(Routes.RULES) },
+                onOpenRestWindows = { navController.navigate(Routes.REST_WINDOWS) },
+                onOpenData = { navController.navigate(Routes.DATA) },
+                onOpenTranscribe = { navController.navigate(Routes.VOICE_DEBRIEF) },
+                onOpenCommandPost = { navController.navigate(Routes.commandPost(it)) },
             )
+        }
+        composable(Routes.VOICE_DEBRIEF) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val recorder = androidx.compose.runtime.remember { com.command.cloud.VoiceAudioRecorder(context) }
+            val repository = androidx.compose.runtime.remember { com.command.cloud.AudioTranscriptionRepository(context) }
+            com.command.cloud.VoiceDebriefScreen(onBack = { navController.popBackStack() }, recorder = recorder, repository = repository,
+                onCreateMission = { title, action ->
+                    navController.navigate(Routes.editor())
+                    navController.currentBackStackEntry?.savedStateHandle?.set("studio_draft_title", title)
+                    navController.currentBackStackEntry?.savedStateHandle?.set("studio_draft_action", action)
+                })
+        }
+        composable(Routes.MISSIONS) {
+            com.command.schedule.MissionsRoute(
+                onBack = { navController.popBackStack() },
+                onOpenEditor = { navController.navigate(Routes.editor(it)) },
+                onAddNewMission = { navController.navigate(Routes.editor()) },
+            )
+        }
+        composable(Routes.COMMAND_POST_PATTERN, arguments = listOf(navArgument(Routes.ARG_ID) { type = NavType.StringType })) { entry ->
+            com.command.accountability.CommandPostRoute(entry.arguments?.getString(Routes.ARG_ID).orEmpty(), onBack = { navController.popBackStack() })
         }
         composable(Routes.HISTORY) {
             HistoryRoute(onBack = { navController.popBackStack() }, onOpenOccurrence = { navController.navigate(Routes.detail(it)) })
@@ -184,6 +233,7 @@ private fun CommandNavHost(
                 onOpenReliability = { navController.navigate(Routes.RELIABILITY) },
                 onOpenConsents = { navController.navigate(Routes.CONSENTS) },
                 onOpenData = { navController.navigate(Routes.DATA) },
+                onOpenTranscribe = { navController.navigate(Routes.VOICE_DEBRIEF) },
                 onOpenHandshakes = { navController.navigate(Routes.HANDSHAKES) },
                 onOpenCalendars = { navController.navigate(Routes.CALENDARS) },
                 onOpenProfiles = { navController.navigate(Routes.PROFILES) },
@@ -262,8 +312,10 @@ private fun CommandNavHost(
                     defaultValue = null
                 },
             ),
-        ) {
-            MissionEditorRoute(onDone = { navController.popBackStack() })
+        ) { entry ->
+            MissionEditorRoute(onDone = { navController.popBackStack() },
+                initialTitle = entry.savedStateHandle.get<String>("studio_draft_title"),
+                initialAction = entry.savedStateHandle.get<String>("studio_draft_action"))
         }
     }
 }

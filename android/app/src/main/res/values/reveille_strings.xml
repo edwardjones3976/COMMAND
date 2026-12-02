@@ -62,4 +62,5 @@
     <string name="reveille_escape_delay_minutes">%1$d min</string>
     <string name="reveille_escape_skip">Skip this one</string>
     <string name="reveille_escape_keep">Keep ringing</string>
+
 </resources>

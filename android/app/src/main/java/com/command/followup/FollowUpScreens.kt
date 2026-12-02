@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,6 +65,7 @@ object FollowUpTags {
     const val CLOSE = "followup_close"
     const val QUESTION = "followup_question"
     const val NOTICE = "followup_notice"
+    const val ATTACH_PROOF = "followup_attach_proof"
     fun delayFor(minutes: Int) = "followup_delay_$minutes"
     fun rescheduleTo(minutes: Int) = "followup_reschedule_$minutes"
     const val RESCHEDULE_TOMORROW = "followup_reschedule_tomorrow"
@@ -83,6 +85,7 @@ data class FollowUpActions(
     val onDismissNotice: () -> Unit = {},
     val onFrictionConfirm: (FrictionEvidence) -> Unit = {},
     val onFrictionDismiss: () -> Unit = {},
+    val onAttachProof: (com.command.accountability.VerifiableEvidence) -> Unit = {},
 )
 
 @Composable
@@ -110,6 +113,7 @@ fun FollowUpRoute(occurrenceId: String, onClose: () -> Unit, viewModel: FollowUp
             onDismissNotice = viewModel::dismissNotice,
             onFrictionConfirm = viewModel::confirmFriction,
             onFrictionDismiss = viewModel::dismissFriction,
+            onAttachProof = viewModel::done,
         ),
     )
 }
@@ -155,6 +159,7 @@ fun FollowUpScreen(
 @Composable
 private fun Ask(state: FollowUpUiState.Ask, notice: FollowUpNotice?, actions: FollowUpActions) {
     var choosingDelay by rememberSaveable { mutableStateOf(false) }
+    var showEvidenceDialog by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -194,6 +199,14 @@ private fun Ask(state: FollowUpUiState.Ask, notice: FollowUpNotice?, actions: Fo
             Secondary(R.string.followup_working, FollowUpTags.WORKING, actions.onWorking)
             Secondary(R.string.followup_done, FollowUpTags.DONE, actions.onDone)
         }
+        OutlinedButton(
+            onClick = { showEvidenceDialog = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(FollowUpTags.ATTACH_PROOF),
+        ) {
+            Icon(Icons.Filled.CameraAlt, contentDescription = null)
+            Spacer(Modifier.padding(4.dp))
+            Text(stringResource(R.string.command_post_btn_submit_proof))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = actions.onNeedReset, modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag(FollowUpTags.RESET)) {
                 Text(stringResource(R.string.followup_reset), textAlign = TextAlign.Center)
@@ -205,6 +218,17 @@ private fun Ask(state: FollowUpUiState.Ask, notice: FollowUpNotice?, actions: Fo
         TextButton(onClick = actions.onSkip, modifier = Modifier.heightIn(min = 48.dp).testTag(FollowUpTags.SKIP)) {
             Text(stringResource(R.string.followup_skip))
         }
+        com.command.ui.spirit.MissionIntegrityReceiptSection()
+    }
+    if (showEvidenceDialog) {
+        com.command.accountability.EvidenceVerificationDialog(
+            missionTitle = state.title,
+            onConfirm = { evidence ->
+                showEvidenceDialog = false
+                actions.onAttachProof(evidence)
+            },
+            onDismiss = { showEvidenceDialog = false },
+        )
     }
     if (choosingDelay) {
         AlertDialog(
