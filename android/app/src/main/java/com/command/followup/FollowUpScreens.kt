@@ -1,5 +1,7 @@
 package com.command.followup
 
+import com.command.ui.CommandIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -203,7 +204,7 @@ private fun Ask(state: FollowUpUiState.Ask, notice: FollowUpNotice?, actions: Fo
             onClick = { showEvidenceDialog = true },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(FollowUpTags.ATTACH_PROOF),
         ) {
-            Icon(Icons.Filled.CameraAlt, contentDescription = null)
+            Icon(CommandIcons.CameraAlt, contentDescription = null)
             Spacer(Modifier.padding(4.dp))
             Text(stringResource(R.string.command_post_btn_submit_proof))
         }

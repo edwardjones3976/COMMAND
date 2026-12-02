@@ -183,6 +183,7 @@ class DeleteLeavesNothingTest {
         ReconcileScheduler.ensurePeriodic(context)
 
         write(File(context.filesDir, "notes/deep/er/file.txt"))
+        write(File(context.filesDir, "evidence_photos/proof-1.jpg"))
         write(File(context.cacheDir, "director_voice/line.wav"))
         write(File(context.cacheDir, "utterance-1.wav"))
         write(File(context.noBackupFilesDir, "token.bin"))

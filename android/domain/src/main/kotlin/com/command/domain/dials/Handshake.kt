@@ -27,9 +27,6 @@ enum class HandshakeMode {
             VOICE -> false
         }
 
-    /** Alias for [built], retained for Studio data callers such as MissionRepository. */
-    val available: Boolean get() = built
-
     /**
      * Whether this challenge needs something of the phone that it may not have right now (a camera or a tag reader, a consent, a permission,
      * a registered code or tag). A ring asks for such a mode only when [com.command.domain.handshake.HandshakeCapability] says the phone can do

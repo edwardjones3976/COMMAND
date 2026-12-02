@@ -1,5 +1,7 @@
 package com.command.accountability
 
+import com.command.ui.CommandIcons
+
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -19,12 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -218,7 +217,7 @@ fun CommandPostScreen(
                             modifier = Modifier.semantics { heading() },
                         )
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Filled.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Icon(CommandIcons.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                             Text(
                                 stringResource(R.string.command_post_body_double_status),
                                 style = MaterialTheme.typography.labelMedium.copy(
@@ -255,7 +254,7 @@ fun CommandPostScreen(
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(
-                                    if (state.isFocusShieldActive) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                                    if (state.isFocusShieldActive) Icons.Filled.Lock else CommandIcons.LockOpen,
                                     contentDescription = null,
                                     tint = if (state.isFocusShieldActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
                                 )
@@ -423,7 +422,7 @@ fun CommandPostScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            if (state.evidence != null) Icons.Filled.CheckCircle else Icons.Filled.CameraAlt,
+                            if (state.evidence != null) Icons.Filled.CheckCircle else CommandIcons.CameraAlt,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -449,7 +448,7 @@ fun CommandPostScreen(
                             .heightIn(min = 48.dp)
                             .testTag(CommandPostTags.BTN_SUBMIT_PROOF),
                     ) {
-                        Icon(Icons.Filled.CameraAlt, contentDescription = null)
+                        Icon(CommandIcons.CameraAlt, contentDescription = null)
                         Spacer(Modifier.padding(4.dp))
                         Text(stringResource(R.string.command_post_btn_submit_proof))
                     }

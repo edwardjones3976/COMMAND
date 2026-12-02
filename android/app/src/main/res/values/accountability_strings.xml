@@ -53,7 +53,13 @@
     <string name="penance_btn_dispatch_partner">Dispatch Failure Report to Partner</string>
     <string name="penance_partner_dispatch_text">[COMMAND ALERT] Mission Forfeit: I failed my commitment to \"%1$s\" at %2$s. Verifiable evidence was not submitted.</string>
     <string name="schedule_enter_command_post">ENTER COMMAND POST</string>
-    <string name="evidence_photo_selected">Photo selected locally. The image is not retained or independently verified.</string>
+    <string name="evidence_photo_selected">Photo selected. It will be saved privately on this device.</string>
+    <string name="evidence_photo_save_failed">Could not save the selected photo locally. Pick another image or enter a statement.</string>
+    <string name="offline_debrief_title">Offline Debrief Notes</string>
+    <string name="offline_debrief_dictate">On-device dictation</string>
+    <string name="offline_debrief_input_hint">Dictate or type your debrief summary and next actions...</string>
+    <string name="offline_debrief_build_notes">Structure offline notes</string>
+    <string name="offline_debrief_notes_badge">OFFLINE LOCAL DEBRIEF · NO UPLOAD</string>
 <string name="command_post_open_mission">Open command post: %1$s</string>
 <string name="command_post_action_rejected">This action could not be saved or is not allowed for the current mission state. Return to the follow-up screen to review its options.</string>
 <string name="studio_coaching_title">Coaching brief</string>

@@ -1,5 +1,7 @@
 package com.command.schedule
 
+import com.command.ui.CommandIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -20,11 +22,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -171,7 +171,7 @@ fun CoachingBriefDialog(
                                 modifier = Modifier.heightIn(min = 40.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                    imageVector = CommandIcons.VolumeUp,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
                                     tint = activeCoach.accentColor,

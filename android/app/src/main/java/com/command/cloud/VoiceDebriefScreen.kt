@@ -1,8 +1,11 @@
 package com.command.cloud
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,10 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -45,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -69,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.command.R
+import com.command.ui.CommandIcons
 import kotlinx.coroutines.launch
 
 object VoiceDebriefTags {
@@ -115,6 +117,18 @@ fun VoiceDebriefScreen(
 
     var confirmUpload by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
+    var offlineTranscript by rememberSaveable { mutableStateOf("") }
+    val dictationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) {
+                offlineTranscript = if (offlineTranscript.isBlank()) spoken else "$offlineTranscript\n$spoken"
+                transcriptionState = TranscriptionState.Success(OfflineDebriefParser.parse(offlineTranscript))
+            }
+        }
+    }
     val requestExit = {
         if (recordingState !is RecordingState.Idle || transcriptionState !is TranscriptionState.Idle) confirmExit = true else onBack()
     }
@@ -246,7 +260,7 @@ fun VoiceDebriefScreen(
                                         .heightIn(min = 56.dp)
                                         .testTag(VoiceDebriefTags.RECORD_BUTTON),
                                 ) {
-                                    Icon(Icons.Filled.Mic, contentDescription = null)
+                                    Icon(CommandIcons.Mic, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
                                     Text(stringResource(R.string.transcribe_record_start))
                                 }
@@ -271,7 +285,7 @@ fun VoiceDebriefScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        Icons.Filled.Mic,
+                                        CommandIcons.Mic,
                                         contentDescription = null,
                                         tint = Color.White,
                                         modifier = Modifier.size(32.dp),
@@ -295,18 +309,59 @@ fun VoiceDebriefScreen(
                                         .heightIn(min = 56.dp)
                                         .testTag(VoiceDebriefTags.STOP_BUTTON),
                                 ) {
-                                    Icon(Icons.Filled.Stop, contentDescription = null)
+                                    Icon(CommandIcons.Stop, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
                                     Text(stringResource(R.string.transcribe_record_stop))
                                 }
                             }
                             is RecordingState.Completed -> {
                                 Text(stringResource(R.string.studio_debrief_ephemeral))
-                                if (!repository.isConfigured) Text(stringResource(R.string.studio_transcription_unconfigured))
-                                Button(onClick = { confirmUpload = true }, enabled = repository.isConfigured && transcriptionState !is TranscriptionState.Transcribing) {
-                                    Text(stringResource(R.string.studio_upload_title))
+                                if (!repository.isConfigured) {
+                                    Text(stringResource(R.string.studio_transcription_unconfigured))
+                                    OutlinedButton(
+                                        onClick = {
+                                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                                            }
+                                            runCatching { dictationLauncher.launch(intent) }.onFailure {
+                                                transcriptionState = TranscriptionState.Success(
+                                                    OfflineDebriefParser.parse(offlineTranscript, state.durationMs),
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    ) {
+                                        Text(stringResource(R.string.offline_debrief_dictate))
+                                    }
+                                    OutlinedTextField(
+                                        value = offlineTranscript,
+                                        onValueChange = { offlineTranscript = it },
+                                        placeholder = { Text(stringResource(R.string.offline_debrief_input_hint)) },
+                                        minLines = 2,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Button(
+                                        onClick = {
+                                            transcriptionState = TranscriptionState.Success(
+                                                OfflineDebriefParser.parse(offlineTranscript, state.durationMs),
+                                            )
+                                        },
+                                        enabled = offlineTranscript.isNotBlank(),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    ) {
+                                        Text(stringResource(R.string.offline_debrief_build_notes))
+                                    }
+                                } else {
+                                    Button(onClick = { confirmUpload = true }, enabled = transcriptionState !is TranscriptionState.Transcribing) {
+                                        Text(stringResource(R.string.studio_upload_title))
+                                    }
                                 }
-                                OutlinedButton(onClick = { recorder.reset(); transcriptionState = TranscriptionState.Idle }) { Text(stringResource(R.string.transcribe_reset_action)) }
+                                OutlinedButton(onClick = {
+                                    recorder.reset()
+                                    offlineTranscript = ""
+                                    transcriptionState = TranscriptionState.Idle
+                                }) { Text(stringResource(R.string.transcribe_reset_action)) }
                             }
                             is RecordingState.Error -> {
                                 Text(
@@ -406,7 +461,7 @@ fun VoiceDebriefScreen(
                                         },
                                         modifier = Modifier.testTag(VoiceDebriefTags.COPY_BUTTON),
                                     ) {
-                                        Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.transcribe_copy_action))
+                                        Icon(CommandIcons.ContentCopy, contentDescription = stringResource(R.string.transcribe_copy_action))
                                     }
                                 }
 

@@ -309,7 +309,7 @@ class MissionRepository @Inject constructor(
             if (intensity != null || handshake != null) {
                 val original = profiles.resolve(mission) ?: return@withTransaction
                 val id = "studio_mission_${mission.id}"
-                val chain = handshake?.takeIf { it.available }?.let { mode ->
+                val chain = handshake?.takeIf { it.built }?.let { mode ->
                     ChainJson.encode(com.command.domain.dials.ChainSpec(com.command.domain.dials.ChainOp.SEQUENCE,
                         listOf(com.command.domain.dials.StepSpec(mode, 3, 30, if (mode == com.command.domain.dials.HandshakeMode.HOLD) 5 else 0))))
                 } ?: original.handshakeChainJson

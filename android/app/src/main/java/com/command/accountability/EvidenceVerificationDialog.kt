@@ -1,5 +1,6 @@
 package com.command.accountability
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -30,14 +30,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.command.R
+import com.command.ui.CommandIcons
+import kotlinx.coroutines.launch
 
 object EvidenceTags {
     const val DIALOG = "evidence_dialog"
@@ -76,8 +80,12 @@ fun EvidenceVerificationContent(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var selectedType by remember { mutableStateOf(EvidenceType.PHOTO) }
     var photoUriString by remember { mutableStateOf<String?>(null) }
+    var photoSaveError by remember { mutableStateOf(false) }
+    var savingPhoto by remember { mutableStateOf(false) }
     var statementText by remember { mutableStateOf("") }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -85,6 +93,7 @@ fun EvidenceVerificationContent(
     ) { uri ->
         if (uri != null) {
             photoUriString = uri.toString()
+            photoSaveError = false
         }
     }
 
@@ -160,7 +169,7 @@ fun EvidenceVerificationContent(
                     .heightIn(min = 48.dp)
                     .testTag(EvidenceTags.PHOTO_BUTTON),
             ) {
-                Icon(Icons.Filled.CameraAlt, contentDescription = null)
+                Icon(CommandIcons.CameraAlt, contentDescription = null)
                 Spacer(Modifier.padding(4.dp))
                 Text(stringResource(R.string.evidence_btn_capture_photo))
             }
@@ -181,6 +190,13 @@ fun EvidenceVerificationContent(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+            }
+            if (photoSaveError) {
+                Text(
+                    stringResource(R.string.evidence_photo_save_failed),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         } else {
             OutlinedTextField(
@@ -209,20 +225,36 @@ fun EvidenceVerificationContent(
             }
             Spacer(Modifier.padding(4.dp))
             Button(
-                enabled = if (selectedType == EvidenceType.PHOTO) photoUriString != null else statementText.isNotBlank(),
+                enabled = !savingPhoto && if (selectedType == EvidenceType.PHOTO) photoUriString != null else statementText.isNotBlank(),
                 onClick = {
-                    val summary = if (selectedType == EvidenceType.PHOTO) {
-                        if (photoUriString != null) "Photo selected locally; image not retained" else return@Button
+                    if (selectedType == EvidenceType.PHOTO) {
+                        val picked = photoUriString ?: return@Button
+                        savingPhoto = true
+                        photoSaveError = false
+                        scope.launch {
+                            val relPath = EvidencePhotoStore.savePickedPhoto(context, Uri.parse(picked))
+                            savingPhoto = false
+                            if (relPath == null) {
+                                photoSaveError = true
+                            } else {
+                                onConfirm(
+                                    VerifiableEvidence(
+                                        type = EvidenceType.PHOTO,
+                                        summary = "Photo saved locally: $relPath",
+                                        timestampUtc = System.currentTimeMillis(),
+                                    ),
+                                )
+                            }
+                        }
                     } else {
-                        statementText.trim().take(2000)
+                        onConfirm(
+                            VerifiableEvidence(
+                                type = EvidenceType.STATEMENT,
+                                summary = statementText.trim().take(2000),
+                                timestampUtc = System.currentTimeMillis(),
+                            ),
+                        )
                     }
-                    onConfirm(
-                        VerifiableEvidence(
-                            type = selectedType,
-                            summary = summary,
-                            timestampUtc = System.currentTimeMillis(),
-                        ),
-                    )
                 },
                 modifier = Modifier
                     .heightIn(min = 48.dp)

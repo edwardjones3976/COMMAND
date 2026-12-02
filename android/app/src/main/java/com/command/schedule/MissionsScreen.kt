@@ -1,5 +1,7 @@
 package com.command.schedule
 
+import com.command.ui.CommandIcons
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -28,12 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -182,7 +181,7 @@ fun MissionsScreen(
                 actions = {
                     IconButton(onClick = onSyncCalendar) {
                         Icon(
-                            Icons.Filled.Sync,
+                            CommandIcons.Sync,
                             contentDescription = stringResource(R.string.schedule_sync_now),
                         )
                     }
@@ -477,7 +476,7 @@ private fun ActivityBlock(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
-                        Icons.Filled.Schedule,
+                        CommandIcons.Schedule,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.primary,
@@ -500,7 +499,7 @@ private fun ActivityBlock(
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
                     Icon(
-                        Icons.Filled.CalendarMonth,
+                        CommandIcons.CalendarMonth,
                         contentDescription = null,
                         modifier = Modifier.size(12.dp),
                         tint = MaterialTheme.colorScheme.secondary,

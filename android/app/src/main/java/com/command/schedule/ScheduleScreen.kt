@@ -1,5 +1,7 @@
 package com.command.schedule
 
+import com.command.ui.CommandIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,12 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -673,7 +673,7 @@ fun ScheduleScreen(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                 ),
                             ) {
-                                Icon(Icons.Filled.Security, contentDescription = null)
+                                Icon(CommandIcons.Security, contentDescription = null)
                                 Spacer(Modifier.padding(4.dp))
                                 Text(
                                     stringResource(R.string.schedule_enter_command_post),
@@ -761,7 +761,7 @@ fun ScheduleScreen(
                                             modifier = Modifier.heightIn(min = 48.dp),
                                         ) {
                                             Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                                imageVector = CommandIcons.VolumeUp,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(18.dp),
                                             )
