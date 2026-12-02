@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -123,6 +125,14 @@ fun VoiceScreen(state: VoiceUiState, actions: VoiceActions) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item { Intro(state) }
+                item {
+                    val title = stringResource(R.string.dials_preview_mission)
+                    val firstAction = stringResource(R.string.dials_preview_first_action)
+                    com.command.ui.spirit.MasterShowcaseSection(
+                        playingId = state.playing,
+                        onAudition = { packId -> actions.onHear(packId, title, firstAction) },
+                    )
+                }
                 state.notHeard?.let { result -> item { Problem(notHeardWords(result), VoiceTags.NOT_HEARD) } }
                 if (state.failedWrites > 0) item { Problem(stringResource(R.string.voice_write_failed), VoiceTags.WRITE_FAILED) }
                 items(state.packs, key = { it.id }) { pack -> PackCard(pack, state, actions) }
@@ -174,8 +184,9 @@ private fun notHeardWords(result: PreviewResult): String = stringResource(
 private fun PackCard(pack: VoicePackChoice, state: VoiceUiState.Ready, actions: VoiceActions) {
     val chosen = pack.id == state.voicePackId
     val playing = pack.id == state.playing
+    val visual = com.command.ui.spirit.DirectorVisuals.forPack(pack.id)
     Card(Modifier.fillMaxWidth().testTag(VoiceTags.pack(pack.id))) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -185,7 +196,19 @@ private fun PackCard(pack: VoicePackChoice, state: VoiceUiState.Ready, actions: 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = chosen, onClick = null)
-                Text(pack.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp))
+                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                com.command.ui.spirit.CoachAvatarBadge(packId = pack.id, isPlaying = playing, size = 48.dp)
+                Column(Modifier.padding(start = 10.dp)) {
+                    Text(pack.name, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        visual.callsign,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        ),
+                        color = visual.accentColor,
+                    )
+                }
             }
             Text(facts(pack), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(VoiceTags.facts(pack.id)))
             val title = stringResource(R.string.dials_preview_mission)
@@ -196,6 +219,11 @@ private fun PackCard(pack: VoicePackChoice, state: VoiceUiState.Ready, actions: 
                 onClick = { actions.onHear(pack.id, title, firstAction) },
                 modifier = Modifier.heightIn(min = 56.dp).semantics { contentDescription = named }.testTag(VoiceTags.hear(pack.id)),
             ) { Text(stringResource(if (playing) R.string.voice_stop else R.string.voice_hear)) }
+
+            if (playing) {
+                com.command.ui.spirit.LiveWaveformVisualizer(isPlaying = true, accentColor = visual.accentColor)
+            }
+
             if (chosen) Trim(pack, state.failedWrites, actions)
         }
     }

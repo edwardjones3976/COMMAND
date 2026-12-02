@@ -15,4 +15,5 @@
         <item quantity="one">%d alarm of this overlaps with something else.</item>
         <item quantity="other">%d alarms of this overlap with something else.</item>
     </plurals>
+
 </resources>

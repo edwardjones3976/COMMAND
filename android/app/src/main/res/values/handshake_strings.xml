@@ -90,4 +90,5 @@
     <string name="handshake_assistive_tap">Tap to confirm (%1$d of %2$d)</string>
 
     <string name="handshake_out_of_tries">No tries are left. The alarm keeps going until its time is up. You can silence it, or press Back to put it off or skip it.</string>
+
 </resources>

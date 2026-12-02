@@ -70,6 +70,9 @@ class HandshakeProfilesViewModel @Inject constructor(profiles: ProfileRepository
 }
 
 object HandshakeTags {
+    fun qrNeeds(index: Int) = "handshake_step_${index}_qr_needs"
+    fun codes(index: Int) = "handshake_step_${index}_codes"
+    const val CODES = "handshake_codes"
     const val LIST = "handshake_list"
     fun profile(id: String) = "handshake_profile_$id"
     fun edit(id: String) = "handshake_edit_$id"
@@ -111,18 +114,15 @@ object HandshakeTags {
     fun up(index: Int) = "handshake_step_${index}_up"
     fun down(index: Int) = "handshake_step_${index}_down"
     fun remove(index: Int) = "handshake_step_${index}_remove"
-    fun qrNeeds(index: Int) = "handshake_step_${index}_qr_needs"
-    fun codes(index: Int) = "handshake_step_${index}_codes"
-    const val CODES = "handshake_codes"
 }
 
 @Composable
 fun HandshakeProfilesRoute(onBack: () -> Unit, onEdit: (String) -> Unit, onOpenCodes: () -> Unit = {}, viewModel: HandshakeProfilesViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HandshakeProfilesScreen(state, onBack, onEdit, onOpenCodes)
+    HandshakeProfilesScreen(state, onBack, onEdit)
 }
 
-/** Stateless, so it can be shown in tests without a view model. [onOpenCodes] opens the codes that a step which scans a code checks against. */
+/** Stateless, so it can be shown in tests without a view model. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HandshakeProfilesScreen(state: HandshakeProfilesUiState, onBack: () -> Unit, onEdit: (String) -> Unit, onOpenCodes: () -> Unit = {}) {
@@ -146,12 +146,6 @@ fun HandshakeProfilesScreen(state: HandshakeProfilesUiState, onBack: () -> Unit,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item { Text(stringResource(R.string.handshake_profiles_intro), style = MaterialTheme.typography.bodyMedium) }
-                item {
-                    OutlinedButton(
-                        onClick = onOpenCodes,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(HandshakeTags.CODES),
-                    ) { Text(stringResource(R.string.handshake_registered_codes)) }
-                }
                 items(state.profiles, key = { it.id }) { profile -> ProfileCard(profile, profile.id in state.inUse, onEdit) }
             }
         }
@@ -159,7 +153,7 @@ fun HandshakeProfilesScreen(state: HandshakeProfilesUiState, onBack: () -> Unit,
 }
 
 @Composable
-private fun ProfileCard(profile: ProfileHandshake, inUse: Boolean, onEdit: (String) -> Unit) {
+private fun ProfileCard(profile: ProfileHandshake, inUse: Boolean, onEdit: (String) -> Unit, onOpenCodes: () -> Unit = {}) {
     Card(modifier = Modifier.fillMaxWidth().testTag(HandshakeTags.profile(profile.id))) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(profile.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })

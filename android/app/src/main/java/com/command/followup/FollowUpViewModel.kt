@@ -71,6 +71,7 @@ enum class FollowUpNotice { RESETS_USED_UP }
 @HiltViewModel
 class FollowUpViewModel @Inject constructor(
     private val repository: OccurrenceRepository,
+    private val integrityManager: com.command.accountability.TacticalIntegrityManager? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<FollowUpUiState>(FollowUpUiState.Loading)
@@ -136,7 +137,16 @@ class FollowUpViewModel @Inject constructor(
 
     fun started() = command(OccurrenceCommand.ReportStarted)
     fun working() = command(OccurrenceCommand.ReportWorking)
-    fun done() = command(OccurrenceCommand.ReportDone)
+    fun done() = done(null)
+
+    fun done(evidence: com.command.accountability.VerifiableEvidence?) {
+        val id = occurrenceId ?: return
+        guardedScope.launch {
+            val manager = integrityManager
+            if (manager == null) repository.apply(id, OccurrenceCommand.ReportDone, EventSource.USER)
+            else manager.settle(repository, id, OccurrenceCommand.ReportDone, evidence)
+        }
+    }
 
     /** "Need a reset": the recovery menu, unless this occurrence has already had all the resets it is allowed. */
     fun needReset() {

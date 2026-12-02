@@ -118,4 +118,5 @@
     <string name="rules_problem_nothing">Fill in a category, words, or both. A rule that asks for nothing fits no mission.</string>
     <string name="rules_problem_same">Another rule asks for the same. Change that one instead.</string>
     <string name="rules_problem_profile">Choose a profile.</string>
+
 </resources>

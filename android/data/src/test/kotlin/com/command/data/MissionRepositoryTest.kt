@@ -897,4 +897,60 @@ class MissionRepositoryTest {
         assertEquals(1, third.rearmed)
         assertTrue(f.scheduler.armed.keys.any { it.contains(id) })
     }
+    @Test fun `explicit merge archives secondary series without deleting history and cannot repeat`() = run {
+        val a = saved(draft(title = "Primary", schedule = daily()))
+        val b = saved(draft(title = "Secondary", schedule = daily()))
+        val oa = occurrencesOf(a).minBy { it.scheduledAtUtc }
+        val ob = occurrencesOf(b).minBy { it.scheduledAtUtc }
+        assertTrue(missions.resolveConflict(ConflictStrategy.MERGE, oa.id, ob.id))
+        assertNotNull(f.db.missions().get(b))
+        assertNotNull(f.db.missions().get(b)!!.deletedAt)
+        assertEquals("Primary/Secondary", f.db.missions().get(a)!!.title)
+        assertFalse(missions.resolveConflict(ConflictStrategy.MERGE, oa.id, ob.id))
+        assertFalse(missions.resolveConflict(ConflictStrategy.MERGE, oa.id, oa.id))
+    }
+
+    @Test fun `conflict move persists the one-off schedule and refuses recurring occurrence shortcuts`() = run {
+        val a = saved(draft(title = "Primary"))
+        val b = saved(draft(title = "Secondary"))
+        val oa = occurrencesOf(a).single()
+        val ob = occurrencesOf(b).single()
+        assertTrue(missions.resolveConflict(ConflictStrategy.MOVE, oa.id, ob.id))
+        val moved = f.repo.get(ob.id)!!
+        assertEquals(moved.scheduledAtUtc, f.db.missions().get(b)!!.startAtUtc)
+        missions.reconcile(ReconcileTrigger.OPEN)
+        assertEquals(moved.scheduledAtUtc, f.repo.get(ob.id)!!.scheduledAtUtc)
+        val c = saved(draft(title = "Recurring A", schedule = daily()))
+        val d = saved(draft(title = "Recurring B", schedule = daily()))
+        val oc = occurrencesOf(c).minBy { it.scheduledAtUtc }
+        val od = occurrencesOf(d).minBy { it.scheduledAtUtc }
+        assertFalse(missions.resolveConflict(ConflictStrategy.MOVE, oc.id, od.id))
+        assertEquals(od.scheduledAtUtc, f.repo.get(od.id)!!.scheduledAtUtc)
+    }
+
+    @Test fun `coaching wording preserves untouched intensity and custom chain`() = run {
+        val id = saved(draft(title = "Existing"))
+        val before = missions.effectiveProfile(id)!!
+        val mission = f.db.missions().get(id)!!
+        missions.updateTacticalParameters(id, mission.flexibility, "Updated action")
+        val after = missions.effectiveProfile(id)!!
+        assertEquals(before.alertIntensity, after.alertIntensity)
+        assertEquals(before.handshakeChainJson, after.handshakeChainJson)
+        assertEquals(mission.profileId, f.db.missions().get(id)!!.profileId)
+    }
+
+    @Test fun `break splits two one-off missions into adjacent nonoverlapping halves`() = run {
+        val a = saved(draft(title = "A"))
+        val b = saved(draft(title = "B"))
+        val oa = occurrencesOf(a).single()
+        val ob = occurrencesOf(b).single()
+        val originalDuration = f.db.missions().get(a)!!.durationMin
+        assertTrue(missions.resolveConflict(ConflictStrategy.BREAK, oa.id, ob.id))
+        val ma = f.db.missions().get(a)!!
+        val mb = f.db.missions().get(b)!!
+        assertEquals(originalDuration, ma.durationMin + mb.durationMin)
+        assertEquals(oa.scheduledAtUtc + ma.durationMin * 60_000L, mb.startAtUtc)
+        assertFalse(f.db.calendarDao().conflicts().any { it.occA == oa.id && it.occB == ob.id || it.occA == ob.id && it.occB == oa.id })
+    }
+
 }

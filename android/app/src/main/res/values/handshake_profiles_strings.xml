@@ -100,7 +100,7 @@
     <string name="handshake_hold_more">Longer hold</string>
     <string name="handshake_at_least">This is the least</string>
     <string name="handshake_at_most">This is the most</string>
-    <string name="handshake_minus">−</string>
+    <string name="handshake_minus">âˆ’</string>
     <string name="handshake_plus">+</string>
 
     <string name="handshake_save">Save</string>
@@ -138,4 +138,5 @@
     <!-- The button for a press whose tries are used up: what it leads to is the three taps that stand in for it. -->
     <string name="handshake_alternative_taps">Confirm with three taps</string>
     <string name="settings_link_handshakes">Handshakes</string>
+
 </resources>

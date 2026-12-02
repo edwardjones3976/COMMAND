@@ -91,4 +91,312 @@
     <string name="editor_error_days">Pick at least one day.</string>
     <string name="editor_not_found">That mission no longer exists.</string>
     <string name="schedule_conflict">Overlaps with something else</string>
+<string name="schedule_link_calendars">Calendars</string>
+    
+<string name="schedule_link_profiles">Coaching Profiles &amp; Voices</string>
+    
+<string name="schedule_link_handshakes">Handshake Chains</string>
+    
+<string name="schedule_link_rules">Activity Rules</string>
+    
+<string name="schedule_link_rest_windows">Rest Windows</string>
+    
+<string name="schedule_link_data">Your Data</string>
+
+    
+<string name="schedule_menu">Command Hub</string>
+    
+<string name="schedule_menu_quick_actions">TACTICAL CONTROLS</string>
+    
+<string name="schedule_menu_cat_calendar">CALENDAR &amp; SCHEDULE</string>
+    
+<string name="schedule_menu_cat_coaching">COACHING &amp; HANDSHAKES</string>
+    
+<string name="schedule_menu_cat_diagnostics">EXECUTION &amp; DIAGNOSTICS</string>
+    
+<string name="schedule_menu_cat_system">SYSTEM &amp; DATA</string>
+    
+<string name="schedule_menu_pause_1h">1h Pause</string>
+    
+<string name="schedule_menu_pause_4h">4h Pause</string>
+    
+<string name="schedule_menu_pause_12h">12h Pause</string>
+    
+<string name="schedule_menu_resume">Resume Now</string>
+
+    
+<string name="schedule_hud_badge">GOOGLE CALENDAR // ARMED</string>
+    
+<string name="schedule_hud_tactical">COMBAT FOCUS ENGINE</string>
+    
+<string name="schedule_immediate_objective">IMMEDIATE OBJECTIVE</string>
+    
+<string name="schedule_engage_focus">ENGAGE IMMEDIATE FOCUS</string>
+    
+<string name="schedule_quick_sprint_5">5-MIN COMBAT SPRINT</string>
+    
+<string name="schedule_quick_sprint_15">15-MIN FOCUS BLOCK</string>
+    
+<string name="schedule_quick_sprint_25">25-MIN COMBAT BLOCK</string>
+    
+<string name="schedule_sync_now">SYNC GOOGLE CALENDAR</string>
+    
+<string name="schedule_focus_item_now">FOCUS NOW</string>
+
+    
+<string name="schedule_menu_transcribe">Voice Debrief &amp; Transcription</string>
+    
+<string name="transcribe_title">Voice Debrief</string>
+    
+<string name="transcribe_subtitle">Record speech to transcribe into structured mission notes</string>
+    
+<string name="transcribe_hud_status">TACTICAL AUDIO CAPTURE // 16kHz MONO</string>
+    
+<string name="transcribe_model_badge">MODEL // GEMINI-3.5-TRANSCRIBE</string>
+    
+<string name="transcribe_record_start">START VOICE RECORDING</string>
+    
+<string name="transcribe_record_stop">STOP &amp; TRANSCRIBE</string>
+    
+<string name="transcribe_recording_active">RECORDING ACTIVE: %1$ds</string>
+    
+<string name="transcribe_processing">Transcribing speech with gemini-3.5-transcribe...</string>
+    
+<string name="transcribe_notes_header">STRUCTURED MISSION NOTES</string>
+    
+<string name="transcribe_summary_header">EXECUTIVE SUMMARY</string>
+    
+<string name="transcribe_directives_header">ACTION DIRECTIVES</string>
+    
+<string name="transcribe_milestones_header">TARGET MILESTONES</string>
+    
+<string name="transcribe_raw_header">VERBATIM TRANSCRIPT</string>
+    
+<string name="transcribe_copy_action">Copy to Clipboard</string>
+    
+<string name="transcribe_copied_toast">Notes copied to clipboard</string>
+    
+<string name="transcribe_reset_action">Record New Debrief</string>
+    
+<string name="transcribe_mic_permission_needed">Microphone permission is required to capture voice debriefs.</string>
+    
+<string name="transcribe_mic_grant_button">Grant Microphone Permission</string>
+    
+<string name="transcribe_create_mission_action">CREATE MISSION FROM DEBRIEF</string>
+
+    
+    
+<string name="schedule_warning_tminus_title">WARNING // T-MINUS %1$d MIN TO COMMAND ALARM</string>
+    
+<string name="schedule_warning_countdown_fmt">T-MINUS %1$02d:%2$02d</string>
+    
+<string name="schedule_warning_tminus_body">Upcoming: %1$s. Prepare workstation and eliminate distractions before the sirens engage.</string>
+    
+<string name="schedule_warning_start_transition">START TRANSITION NOW</string>
+    
+<string name="schedule_warning_dismiss">Dismiss Warning</string>
+    
+<string name="schedule_warning_transition_active_title">TRANSITION PROTOCOL ACTIVE</string>
+    
+<string name="schedule_warning_transition_step1">1. Save &amp; close current tasks</string>
+    
+<string name="schedule_warning_transition_step2">2. Eliminate ambient distractions &amp; notifications</string>
+    
+<string name="schedule_warning_transition_step3">3. Ready workstation for upcoming objective</string>
+    
+<string name="schedule_warning_transition_complete">TRANSITION COMPLETE // STANDING BY</string>
+    
+<string name="schedule_momentum_title">MOMENTUM RUNWAY // FIRST 5 MINUTES</string>
+    
+<string name="schedule_momentum_subtitle">Handshake verified. Attack the first step immediately.</string>
+    
+<string name="schedule_momentum_target">Target: %1$s</string>
+    
+<string name="schedule_momentum_complete_action">LOG 5-MIN SPRINT COMPLETE</string>
+    
+<string name="schedule_momentum_dismiss_action">Dismiss Runway</string>
+
+    
+    
+<string name="oem_autostart_banner_title">Aggressive Battery Manager Detected</string>
+    
+<string name="oem_autostart_banner_body">%1$s devices often kill background alarms. Grant autostart permission so COMMAND rings reliably on schedule.</string>
+    
+<string name="oem_autostart_banner_action">Open Autostart Settings</string>
+
+    
+    
+<string name="sync_briefing_title">TACTICAL SYNC BRIEFING</string>
+    
+<string name="sync_briefing_desc">%1$d calendar commitments reconciled and armed with exact alarms.</string>
+    
+<string name="sync_briefing_next">Immediate Objective: %1$s</string>
+    
+<string name="sync_briefing_test_action">TEST ALARM NOW</string>
+    
+<string name="sync_briefing_confirm_action">REMAIN ARMED</string>
+    
+<string name="sync_card_badge">GOOGLE CALENDAR // RECONCILED</string>
+    
+<string name="sync_card_title">CALENDAR RECONCILED: %1$d COMMITMENTS ARMED</string>
+    
+<string name="sync_card_test_action">Test Alarm</string>
+    
+<string name="sync_card_review_action">Review Calendars</string>
+
+    
+    
+<string name="coach_speak_task_action">SPEAK TASK COMMAND</string>
+    
+<string name="coach_stop_task_action">STOP COMMAND</string>
+    
+<string name="coach_transcribe_hud_label">TRANSCRIBED COMMAND DIRECTIVE</string>
+    
+<string name="coach_transcribing_status">SYNTHESIZING &amp; TRANSCRIBING...</string>
+    
+<string name="coach_replay_action">REPLAY</string>
+    
+<string name="coach_dismiss_action">DISMISS</string>
+    
+<string name="coach_speak_no_tts">Text-to-Speech engine is not ready.</string>
+    
+<string name="coach_command_drill_fmt">EYEBALLS! ATTENTION ON DECK! MISSION: %1$s. FIRST STEP: %2$s. EXECUTE STEP ONE NOW! MOVE!</string>
+    
+<string name="coach_command_fitness_fmt">Lock in. Reset your shoulders. Objective: %1$s. First rep: %2$s. We are owning this block right now.</string>
+    
+<string name="coach_command_life_fmt">Eyes up! Priority focus block: %1$s. Step one: %2$s. Step into action right now with zero hesitation!</string>
+    
+<string name="coach_command_exec_fmt">Directive active: %1$s. Strategic milestone: %2$s. Immediate execution expected.</string>
+    
+<string name="coach_command_default_fmt">Command directive active: %1$s. Immediate action: %2$s. Verification armed. Execute now.</string>
+    
+<string name="coach_idle_drill">ATTENTION ON DECK! NO PENDING OBJECTIVE FOUND. SET A MISSION AND ATTACK THE FIRST FIVE MINUTES!</string>
+    
+<string name="coach_idle_fitness">Floor is open. Select your target, take a breath, and let us lock in your next milestone.</string>
+    
+<string name="coach_idle_life">Schedule is clear. Claim this moment, declare your focus block, and let us get after it!</string>
+    
+<string name="coach_idle_exec">Calendar is clear. Establish your next operational directive and begin execution.</string>
+    
+<string name="coach_idle_default">Standing by for command. Arm an objective to begin your five-minute execution block.</string>
+    
+<string name="schedule_momentum_speak_action">Speak Directive</string>
+
+    
+    
+<string name="coaching_brief_dialog_title">POST-SYNC COACHING BRIEF</string>
+    
+<string name="coaching_brief_coach_badge">TACTICAL TIME BLOCK REVIEW</string>
+    
+<string name="coaching_brief_overview_fmt">Calendar synced. %1$d commitments captured. Review time blocks, firmness, alarm intensity, and handshakes.</string>
+    
+<string name="coaching_brief_speech_intro">Attention on deck! Calendar synchronized. %1$d commitments captured on radar. Reviewing your battle plan now. Dial in your firmness and handshakes!</string>
+    
+<string name="coaching_brief_item_time_fmt">Time Window: %1$s</string>
+    
+<string name="coaching_brief_firmness_label">MISSION FIRMNESS</string>
+    
+<string name="coaching_brief_rigid_title">RIGID // NON-NEGOTIABLE</string>
+    
+<string name="coaching_brief_rigid_desc">Full tactical overdrive. Maximum siren loudness, aggressive coach tone, strict wake-up verification.</string>
+    
+<string name="coaching_brief_flexible_title">FLEXIBLE // ADAPTIVE</string>
+    
+<string name="coaching_brief_flexible_desc">Adaptive focus sprint. Supportive tone, standard audio alert, smooth momentum transition.</string>
+    
+<string name="coaching_brief_intensity_label">ALARM INTENSITY</string>
+    
+<string name="coaching_brief_intensity_max">MAXIMUM OVERDRIVE</string>
+    
+<string name="coaching_brief_intensity_firm">FIRM ALERT</string>
+    
+<string name="coaching_brief_intensity_gentle">STEALTH NUDGE</string>
+    
+<string name="coaching_brief_handshake_label">HANDSHAKE CHALLENGE</string>
+    
+<string name="coaching_brief_handshake_twostep">Two-Step Commit</string>
+    
+<string name="coaching_brief_handshake_hold">Button Hold (5s)</string>
+    
+<string name="coaching_brief_handshake_sequence">Sequence (1-4)</string>
+    
+<string name="coaching_brief_handshake_typing">Typing Phrase</string>
+    
+<string name="coaching_brief_first_step_label">FIRST 5-MINUTE ACTION STEP</string>
+    
+<string name="coaching_brief_first_step_placeholder">e.g. Open doc, write first line</string>
+    
+<string name="coaching_brief_lock_button">LOCK BATTLE PLAN &amp; ARM ALL</string>
+    
+<string name="coaching_brief_dismiss_button">Dismiss Brief</string>
+    
+<string name="coaching_brief_speak_intro_action">SPEAK BRIEF</string>
+
+    
+    
+<string name="schedule_fab_missions">Missions</string>
+    
+<string name="missions_screen_title">Missions</string>
+    
+<string name="missions_tab_24h">Next 24 Hours</string>
+    
+<string name="missions_tab_7d">7-Day Planning</string>
+    
+<string name="missions_sync_badge">CALENDAR SYNCED</string>
+    
+<string name="missions_empty_24h">No activities scheduled in the next 24 hours.</string>
+    
+<string name="missions_empty_day">No activities scheduled for this day.</string>
+    
+<string name="missions_conflict_badge">CONFLICT // RESOLVE</string>
+    
+<string name="missions_mini_new_mission">New Mission</string>
+    
+<string name="missions_mini_add_task">Add Task</string>
+    
+<string name="missions_mini_delete_task">Delete Task</string>
+    
+<string name="missions_edit_dialog_title">Edit Activity</string>
+    
+<string name="missions_edit_title_label">Title</string>
+    
+<string name="missions_edit_desc_label">Concise Description (Max 24 chars)</string>
+    
+<string name="missions_edit_save_action">Save Changes</string>
+    
+<string name="missions_edit_cancel_action">Cancel</string>
+    
+<string name="missions_conflict_dialog_title">Resolve Schedule Conflict</string>
+    
+<string name="missions_conflict_desc">Overlapping commitments detected. Select how the operational schedule should handle this clash:</string>
+    
+<string name="missions_conflict_coincide_title">Coincide</string>
+    
+<string name="missions_conflict_coincide_desc">Keep both events. Accept concurrent alarms and simultaneous execution.</string>
+    
+<string name="missions_conflict_blend_title">Blend</string>
+    
+<string name="missions_conflict_blend_desc">Form a shared multi-objective sprint covering both priorities.</string>
+    
+<string name="missions_conflict_break_title">Break</string>
+    
+<string name="missions_conflict_break_desc">Split the overlapping block in half between the activities.</string>
+    
+<string name="missions_conflict_move_title">Move</string>
+    
+<string name="missions_conflict_move_desc">Shift the secondary activity to start immediately after the first.</string>
+    
+<string name="missions_conflict_merge_title">Merge</string>
+    
+<string name="missions_conflict_merge_desc">Consolidate both commitments into a single unified mission.</string>
+    
+<string name="missions_conflict_dismiss_action">Keep As-Is</string>
+    
+<string name="missions_delete_dialog_title">Delete Mission</string>
+    
+<string name="missions_delete_confirm_body">Delete this entire mission and all its future repeats? Existing history is kept.</string>
+    
+<string name="missions_delete_confirm_action">Delete</string>
+
+
 </resources>

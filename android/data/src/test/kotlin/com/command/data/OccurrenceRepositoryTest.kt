@@ -1136,4 +1136,41 @@ class OccurrenceRepositoryTest {
         assertEquals(ArmMode.EXACT, f.repo.get(row.id)!!.armMode)
         assertEquals(1, refusals(row.id).size)
     }
+    @Test
+    fun `companion accounting commits once for duplicate and conflicting actions`() = run {
+        val o = scheduled()
+        apply(o, OccurrenceCommand.Arm(ArmMode.EXACT)); apply(o, OccurrenceCommand.Fire)
+        apply(o, OccurrenceCommand.Acknowledge()); apply(o, OccurrenceCommand.StartGuidance)
+        val outcomes = kotlinx.coroutines.coroutineScope { listOf(OccurrenceCommand.ReportDone, OccurrenceCommand.ReportDone, OccurrenceCommand.Skip(SkipReason.USER))
+            .map { command ->
+                async { f.repo.applyAndRecord(o.id, command, EventSource.USER) {
+                    val count = f.db.settings().get("test_accounting")?.toInt() ?: 0
+                    f.db.settings().put(SettingRow("test_accounting", (count + 1).toString()))
+                } }
+            }.awaitAll() }
+        assertEquals(1, outcomes.count { it is ApplyResult.Applied })
+        assertEquals("1", f.db.settings().get("test_accounting"))
+    }
+
+    @Test
+    fun `accounting failure rolls back the occurrence and its effects`() = run {
+        val o = scheduled()
+        apply(o, OccurrenceCommand.Arm(ArmMode.EXACT)); apply(o, OccurrenceCommand.Fire)
+        apply(o, OccurrenceCommand.Acknowledge()); apply(o, OccurrenceCommand.StartGuidance)
+        val before = f.repo.get(o.id)!!
+        val alarms = f.scheduler.armed.toMap()
+        try {
+            f.repo.applyAndRecord(o.id, OccurrenceCommand.ReportDone, EventSource.USER) {
+                f.db.settings().put(SettingRow("test_accounting", "1"))
+                error("simulated ledger failure")
+            }
+            org.junit.Assert.fail("recording should fail")
+        } catch (expected: IllegalStateException) {
+            assertEquals("simulated ledger failure", expected.message)
+        }
+        assertEquals(before, f.repo.get(o.id))
+        assertNull(f.db.settings().get("test_accounting"))
+        assertEquals(alarms, f.scheduler.armed.toMap())
+    }
+
 }

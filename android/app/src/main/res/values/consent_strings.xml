@@ -38,4 +38,5 @@
     <string name="consent_camera_qr_title">Camera for the QR handshake</string>
     <string name="consent_camera_qr_allows">Scanning a code you registered when an alarm asks for it. Frames are read on the phone and never saved or sent.</string>
     <string name="consent_camera_qr_not">It does not take photos or video.</string>
+
 </resources>
