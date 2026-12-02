@@ -233,7 +233,6 @@ private fun CommandNavHost(
                 onOpenReliability = { navController.navigate(Routes.RELIABILITY) },
                 onOpenConsents = { navController.navigate(Routes.CONSENTS) },
                 onOpenData = { navController.navigate(Routes.DATA) },
-                onOpenTranscribe = { navController.navigate(Routes.VOICE_DEBRIEF) },
                 onOpenHandshakes = { navController.navigate(Routes.HANDSHAKES) },
                 onOpenCalendars = { navController.navigate(Routes.CALENDARS) },
                 onOpenProfiles = { navController.navigate(Routes.PROFILES) },
