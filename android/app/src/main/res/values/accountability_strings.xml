@@ -62,7 +62,7 @@
 <string name="studio_coaching_save">Save first actions</string>
 <string name="studio_delete_named">Delete %1$s and all its future repeats? Existing history is kept.</string>
 <string name="studio_local_guidance">Prepare your space, take the first action, then continue your focus block.</string>
-<string name="studio_integrity_status">Local integrity: %1$d / 100 ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· %2$s</string>
+<string name="studio_integrity_status">Local integrity: %1$d / 100 · %2$s</string>
 
 <string name="studio_debrief_exit">Discard this debrief?</string>
 <string name="studio_debrief_ephemeral">This recording and these notes are temporary and are cleared when you leave or the app is recreated. Copy notes you want to keep. Recording is limited to five minutes.</string>

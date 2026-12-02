@@ -22,7 +22,7 @@
     <string name="data_save_title">Save a copy</string>
     <string name="data_save_body">A zip file of everything COMMAND keeps, as files you can read: one for each kind of record, and your history as a spreadsheet. It holds the titles of your missions and what you did with each alarm, and it goes only where you save it.</string>
     <string name="data_save_button">Save a copy of my data</string>
-    <string name="data_save_working">Saving your copyâ€¦</string>
+    <string name="data_save_working">Saving your copy…</string>
     <string name="data_save_done">Saved: %1$s and %2$s.</string>
     <plurals name="data_count_records">
         <item quantity="one">%d record</item>
@@ -42,7 +42,7 @@
     <string name="data_erase_confirm_body">This deletes everything COMMAND keeps on this phone, and it cannot be undone. Alarms that are set are taken back and COMMAND closes. Copies you saved stay where you saved them.</string>
     <string name="data_erase_confirm">Erase everything</string>
     <string name="data_erase_keep">Keep my data</string>
-    <string name="data_erase_working">Erasingâ€¦</string>
+    <string name="data_erase_working">Erasing…</string>
     <string name="data_erased_done">Everything was deleted. COMMAND is closing.</string>
     <plurals name="data_erased_partial">
         <item quantity="one">Almost everything was deleted. %d thing could not be removed. Closing COMMAND lets Android clear the rest.</item>
