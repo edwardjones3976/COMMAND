@@ -65,4 +65,7 @@ object SettingKeys {
 
     /** Set once the runtime notification request has been shown, so a later fix knows whether it can still be asked. */
     const val NOTIFICATIONS_ASKED = "notifications_asked"
+
+    /** When history older than a year was last pruned (epoch ms), so that the six-hourly reconcile prunes at most once a day (amendment 46). */
+    const val HISTORY_PRUNED_AT = "history_pruned_at"
 }

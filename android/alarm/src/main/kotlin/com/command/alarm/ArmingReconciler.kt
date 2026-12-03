@@ -2,6 +2,7 @@ package com.command.alarm
 
 import android.content.Context
 import android.util.Log
+import com.command.data.HistoryPruner
 import com.command.data.MissionRepository
 import com.command.data.OccurrenceRepository
 import com.command.data.ReconcileReport
@@ -27,6 +28,8 @@ class ArmingReconciler @Inject constructor(
     private val monitor: ReliabilityMonitor,
     private val volume: AlarmVolumePolicy,
     private val clock: Clock,
+    private val history: HistoryPruner,
+    private val latch: ErasureLatch,
 ) {
     suspend fun run(trigger: ReconcileTrigger): ReconcileReport {
         // What a ring that died raised is put back (a ring that is still going is left alone). Best effort: whatever the platform's volume call
@@ -42,7 +45,27 @@ class ArmingReconciler @Inject constructor(
         monitor.refresh()
         val report = missions.reconcile(trigger)
         settleRings()
+        // Last, once the alarms are right: history older than a year goes, on the six-hourly run only and at most once a day (amendment 46).
+        if (trigger == ReconcileTrigger.PERIODIC) pruneHistory()
         return report
+    }
+
+    /**
+     * Best effort, like the volume above: whatever the pruning throws is logged and the reconcile still succeeds, so a database that cannot
+     * be pruned never costs an alarm or a retry of the reconcile. Nothing is pruned once an erase has begun; the erase takes everything anyway.
+     */
+    private suspend fun pruneHistory() {
+        if (latch.sealed) return
+        try {
+            val pruned = history.pruneIfDue() ?: return
+            if (pruned.occurrences > 0 || pruned.events > 0) {
+                Log.i(TAG, "history older than a year pruned: ${pruned.occurrences} occurrences, ${pruned.events} audit rows")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "history could not be pruned this time; the next periodic run tries again", e)
+        }
     }
 
     /**
