@@ -859,9 +859,8 @@ fun ScheduleScreen(
                                         )
                                         androidx.compose.material3.IconButton(
                                             onClick = { syncSummaryDismissed = true },
-                                            modifier = Modifier.size(36.dp),
                                         ) {
-                                            Icon(Icons.Filled.Close, contentDescription = null)
+                                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.sync_card_dismiss))
                                         }
                                     }
                                     Text(

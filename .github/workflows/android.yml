@@ -26,6 +26,14 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric fetches its Android jars from Maven Central the first time a test class needs them, inside the test run, and a dropped
+      # connection then fails that whole class as "classMethod" (TemplateOverrideRepositoryTest, FallbackNotificationTest: issue #53). They are
+      # kept here between runs, so a run only goes to the network when the Robolectric version changes.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
       - name: Unit tests (Android modules and pure-Kotlin modules) and lint
         run: ./gradlew --no-daemon testDebugUnitTest :domain:test :testing-jvm:test lint
       - name: Receipt scripts (redaction and permissions list) and the reliability harness parses
@@ -57,6 +65,14 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric fetches its Android jars from Maven Central the first time a test class needs them, inside the test run, and a dropped
+      # connection then fails that whole class as "classMethod" (TemplateOverrideRepositoryTest, FallbackNotificationTest: issue #53). They are
+      # kept here between runs, so a run only goes to the network when the Robolectric version changes.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
       - name: Publication-safety scanner (git-tracked files)
         working-directory: android
         run: ./gradlew --no-daemon :app:testDebugUnitTest --tests com.command.PublicationSafetyTest

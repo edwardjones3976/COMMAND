@@ -147,6 +147,7 @@
 <string name="schedule_menu_transcribe">Voice Debrief &amp; Transcription</string>
     
 <string name="transcribe_title">Voice Debrief</string>
+<string name="transcribe_back">Back</string>
     
 <string name="transcribe_subtitle">Record speech to transcribe into structured mission notes</string>
     
@@ -238,6 +239,7 @@
     
 <string name="sync_card_badge">GOOGLE CALENDAR // RECONCILED</string>
     
+<string name="sync_card_dismiss">Dismiss</string>
 <string name="sync_card_title">CALENDAR RECONCILED: %1$d COMMITMENTS ARMED</string>
     
 <string name="sync_card_test_action">Test Alarm</string>
@@ -286,6 +288,7 @@
     
 <string name="coaching_brief_dialog_title">POST-SYNC COACHING BRIEF</string>
     
+<string name="coaching_brief_close">Close</string>
 <string name="coaching_brief_coach_badge">TACTICAL TIME BLOCK REVIEW</string>
     
 <string name="coaching_brief_overview_fmt">Calendar synced. %1$d commitments captured. Review time blocks, firmness, alarm intensity, and handshakes.</string>

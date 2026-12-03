@@ -582,12 +582,12 @@ private fun ActivityBlock(
                     }
                 }
 
-                // Edit & Delete actions
+                // Edit & Delete actions, each at the default 48 dp touch target so that the two cannot be mistaken for each other
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onClick) {
                         Icon(
                             Icons.Filled.Edit,
                             contentDescription = stringResource(R.string.missions_edit_dialog_title),
@@ -595,7 +595,7 @@ private fun ActivityBlock(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onDeleteClick) {
                         Icon(
                             Icons.Filled.Delete,
                             contentDescription = stringResource(R.string.editor_delete),

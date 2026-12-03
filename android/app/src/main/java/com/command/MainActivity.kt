@@ -5,9 +5,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.command.alarm.AlarmContract
@@ -15,9 +15,9 @@ import com.command.nav.CommandNav
 import com.command.startup.AppStartup
 import com.command.ui.theme.CommandTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * The app proper: the schedule and the mission editor. It never appears over the lock screen; that is the job of
@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handle(intent)
         setContent {
             CommandTheme {
-                val pending by openOccurrence.collectAsState()
+                val pending by openOccurrence.collectAsStateWithLifecycle()
                 CommandNav(openOccurrence = pending, onOpenedOccurrence = { openOccurrence.value = null })
             }
         }

@@ -134,7 +134,7 @@ fun CoachingBriefDialog(
                     }
 
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = null, tint = Color.White)
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.coaching_brief_close), tint = Color.White)
                     }
                 }
 

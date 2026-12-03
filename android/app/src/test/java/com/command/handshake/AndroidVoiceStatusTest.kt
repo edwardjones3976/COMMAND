@@ -52,6 +52,13 @@ class AndroidVoiceStatusTest {
     }
 
     @Test
+    fun `the recogniser listens in the phrases' language, keeping the phone's region when the phone speaks it`() {
+        // The phrases are English resources: a Spanish phone still shows them in English, so it must listen for English (amendment 45).
+        assertEquals("en", VoiceIntents.phraseLocale(app, Locale.forLanguageTag("es-ES")).toLanguageTag())
+        assertEquals("en-GB", VoiceIntents.phraseLocale(app, Locale.forLanguageTag("en-GB")).toLanguageTag())
+    }
+
+    @Test
     fun `a model for the same language will do, whatever its region, and nothing else will`() {
         assertTrue(languageInstalled(listOf("en-US"), Locale.forLanguageTag("en-GB")))
         assertTrue(languageInstalled(listOf("fr-FR", "en-US"), Locale.US))
