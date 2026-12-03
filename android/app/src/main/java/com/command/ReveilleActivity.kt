@@ -79,7 +79,8 @@ class ReveilleActivity : ComponentActivity() {
         viewModel.offerAccessibleConfirm = needsAnotherWayThanHolding() // it may have changed while the activity was stopped
         // So may the camera consent, the camera permission and the registered codes: a step that cannot scan any more asks its fallback. And
         // so may NFC: turned off, Secure NFC with the keyguard locked (the screen locked while the ring was away), the tag consent withdrawn,
-        // or the tags deleted: a step that cannot read a tag any more asks its fallback too.
+        // or the tags deleted: a step that cannot read a tag any more asks its fallback too. And so may the microphone consent and permission,
+        // and the phone's speech recognition for its language: a step that cannot listen any more asks its fallback.
         viewModel.recheckCapability()
     }
 
@@ -135,6 +136,9 @@ internal fun ringActions(viewModel: ReveilleViewModel, ring: String?, onClose: (
     onQrUnavailable = { at -> ring?.let { viewModel.qrUnavailable(it, at) } },
     onNfcRead = { at, read -> ring?.let { viewModel.nfcRead(it, at, read) } },
     onNfcUnavailable = { at -> ring?.let { viewModel.nfcUnavailable(it, at) } },
+    onVoiceListen = { at -> ring?.let { viewModel.voiceListen(it, at) } },
+    onVoiceHeard = { at, heard -> ring?.let { viewModel.voiceHeard(it, at, heard) } },
+    onVoiceUnavailable = { at -> ring?.let { viewModel.voiceUnavailable(it, at) } },
     onSilence = viewModel::silence,
     onResume = viewModel::resume,
     onStarted = viewModel::started,

@@ -1,6 +1,12 @@
 package com.command.consents
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,13 +83,26 @@ fun ConsentCenterRoute(onBack: () -> Unit, viewModel: ConsentCenterViewModel = h
         onPauseOrDispose { }
     }
 
+    // The voice handshake needs Android's microphone permission as well as this consent: turning the consent on asks for it, once, if it is
+    // not given yet. A refusal leaves the consent on and the ring asks for a typed phrase until Android allows the microphone.
+    val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refresh() }
+
     ConsentCenterScreen(
         state = state,
         onBack = onBack,
         onOpenSettings = { fix -> SystemLinks.intentFor(context, fix)?.let { SystemLinks.open(context, it) } },
-        onToggle = viewModel::setGranted,
+        onToggle = { key, on ->
+            viewModel.setGranted(key, on)
+            if (shouldAskMicrophone(key, on, microphoneGranted(context))) askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+        },
     )
 }
+
+/** Whether turning [key] [on] should ask Android for the microphone: only the voice consent, only when it is turned on, only if not given yet. */
+internal fun shouldAskMicrophone(key: ConsentKey, on: Boolean, granted: Boolean): Boolean = key == ConsentKey.MIC_VOICE && on && !granted
+
+private fun microphoneGranted(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
 /** Stateless, so it can be shown in tests without a view model. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -215,6 +234,7 @@ private fun consentTitle(key: ConsentKey): Int = when (key) {
     ConsentKey.CALENDAR_READ -> R.string.consent_calendar_title
     ConsentKey.CAMERA_QR -> R.string.consent_camera_qr_title
     ConsentKey.NFC -> R.string.consent_nfc_title
+    ConsentKey.MIC_VOICE -> R.string.consent_mic_voice_title
     else -> error("$key has no words yet: a consent is added to the list together with what it says")
 }
 
@@ -227,6 +247,7 @@ private fun consentAllows(key: ConsentKey): Int = when (key) {
     ConsentKey.CALENDAR_READ -> R.string.consent_calendar_allows
     ConsentKey.CAMERA_QR -> R.string.consent_camera_qr_allows
     ConsentKey.NFC -> R.string.consent_nfc_allows
+    ConsentKey.MIC_VOICE -> R.string.consent_mic_voice_allows
     else -> error("$key has no words yet: a consent is added to the list together with what it says")
 }
 
@@ -237,5 +258,6 @@ private fun consentNot(key: ConsentKey): Int? = when (key) {
     ConsentKey.CALENDAR_READ -> R.string.consent_calendar_not
     ConsentKey.CAMERA_QR -> R.string.consent_camera_qr_not
     ConsentKey.NFC -> R.string.consent_nfc_not
+    ConsentKey.MIC_VOICE -> R.string.consent_mic_voice_not
     else -> null
 }

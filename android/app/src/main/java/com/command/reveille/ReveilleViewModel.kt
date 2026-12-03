@@ -1,6 +1,7 @@
 package com.command.reveille
 
 import androidx.lifecycle.ViewModel
+import com.command.alarm.RecognitionPause
 import com.command.data.ApplyExtras
 import com.command.data.ApplyResult
 import com.command.data.ChallengeRecord
@@ -25,6 +26,7 @@ import com.command.domain.handshake.HandshakeCapability
 import com.command.domain.handshake.StepPart
 import com.command.domain.handshake.StepProgress
 import com.command.domain.handshake.StepStatus
+import com.command.domain.handshake.SpokenPhrase
 import com.command.domain.handshake.TagRead
 import com.command.domain.handshake.TryId
 import com.command.domain.handshake.TypedPhrase
@@ -130,8 +132,15 @@ internal const val QR_WRONG_REPEAT_MS = 3_000L
  * a reader that is on and not held by Secure NFC over the keyguard, a registered tag) is asked for only while the phone can do it
  * ([HandshakeCapabilitySource]). The phone is read when a ring is shown, and again whenever the ring screen comes back to the front
  * ([recheckCapability]); a step it cannot do then, or whose camera or reader fails during the ring ([qrUnavailable], [nfcUnavailable]), is
- * replaced by its fallback, and the record says so once. A step that was replaced is not taken back when the phone can do it again. Voice is
- * still not built: the engine replaces it before it can reach the screen.
+ * replaced by its fallback, and the record says so once. A step that was replaced is not taken back when the phone can do it again. Voice
+ * (M13c: the microphone consent and permission, and speech recognition on the phone itself for its language) is the same: a listen that
+ * finds the recogniser unusable ([voiceHeard] with [Heard.Unavailable]) or the person's "Cannot speak?" ([voiceUnavailable]) asks the
+ * fallback.
+ *
+ * *Listening.* A voice try is one listen: [voiceListen] begins it (the ring goes quiet through [RecognitionPause] so the recogniser hears the
+ * person, not the alarm), and [voiceHeard] ends it. Whatever ends a listen (an answer, a change of step, a silence, another ring, the view
+ * model going away) brings the sound back; the service also brings it back on its own after a short bound. What was heard is compared with
+ * the phrase ([SpokenPhrase]) and dropped: it is never written, kept or logged.
  */
 @HiltViewModel
 class ReveilleViewModel @Inject constructor(
@@ -140,6 +149,7 @@ class ReveilleViewModel @Inject constructor(
     private val phrases: PhraseSource,
     private val capabilitySource: HandshakeCapabilitySource,
     private val tokens: TokenRepository,
+    private val recognition: RecognitionPause = RecognitionPause.NONE,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ReveilleUiState>(ReveilleUiState.Loading)
@@ -221,6 +231,13 @@ class ReveilleViewModel @Inject constructor(
      */
     private val wrongTagSeenAtMs = mutableMapOf<String, Long>()
 
+    /** The voice try the phone is listening for now (the ring is quiet meanwhile), and the ring it is about; null when not listening. */
+    private var listeningAt: TryId? = null
+    private var listeningRing: String? = null
+
+    /** The last listen heard nothing: the words say so (it is not a try). */
+    private var heardNothing = false
+
     /** When the try on screen was begun, for the times of its row. */
     private var began: Long? = null
     private var timer: Job? = null
@@ -237,6 +254,7 @@ class ReveilleViewModel @Inject constructor(
         // and forget anything that belonged to it.
         observing?.cancel()
         voice?.cancel()
+        stopListening()
         stopStarter()
         screen++
         timer?.cancel()
@@ -249,6 +267,7 @@ class ReveilleViewModel @Inject constructor(
         mistaken = false
         slow = false
         earlyRelease = false
+        heardNothing = false
         began = null
         capability = HandshakeCapability.NONE
         wrongSeenAtMs.clear()
@@ -410,6 +429,7 @@ class ReveilleViewModel @Inject constructor(
 
     /** Nothing of the handshake goes on once the ring is over: the clock stops, and what is left of the chain is let go. */
     private fun endHandshake() {
+        stopListening()
         timer?.cancel()
         timer = null
         chain = null
@@ -460,13 +480,14 @@ class ReveilleViewModel @Inject constructor(
             HandshakeMode.QR -> Challenge.Qr(tryId, state.triesLeft, mistaken, slow)
             // No clock runs on a tag, so its try never takes too long: there is no "slow" to say.
             HandshakeMode.NFC -> Challenge.Nfc(tryId, state.triesLeft, mistaken)
-            // Voice is not built: the engine replaces it before it can reach the screen.
-            HandshakeMode.VOICE -> Challenge.OutOfTries
+            // One listen begins and ends the try, so no clock runs on it either.
+            HandshakeMode.VOICE -> Challenge.Voice(tryId, phrase, state.triesLeft, mistaken, listening = listeningAt == tryId, heardNothing = heardNothing)
         }
     }
 
     /** The words under the challenge, from how the last try on the way that is on screen ended (null: nothing to say). */
     private fun wordsFrom(state: ChainState) {
+        heardNothing = false
         val miss = state.step?.lastMiss
         mistaken = miss != null
         slow = miss == ChallengeOutcome.TIMEOUT
@@ -560,6 +581,7 @@ class ReveilleViewModel @Inject constructor(
         val startedAt = startedAtMs ?: began ?: now
         val rows = stepped.attempts.map { ChallengeRecord(it.position, it.mode, it.attemptNo, it.outcome, startedAt, now) }
         chain = stepped.state
+        settleListening()
         timer?.cancel()
         timer = null
         began = null
@@ -584,6 +606,7 @@ class ReveilleViewModel @Inject constructor(
         if (stepped.attempts.isEmpty()) return
         val now = clock.nowMs()
         chain = stepped.state
+        settleListening()
         if (stepped.state.tryOnScreen != before.tryOnScreen) {
             timer?.cancel()
             timer = null
@@ -752,6 +775,72 @@ class ReveilleViewModel @Inject constructor(
      */
     fun nfcUnavailable(ring: String, at: TryId) = deviceUnavailable(ring, at, HandshakeMode.NFC)
 
+    /**
+     * The person tapped Speak: the phone listens for the phrase of the try [at], and the ring goes quiet meanwhile. Not a try by itself: the
+     * try is what [voiceHeard] reports. A tap while already listening, or about a try no longer on screen, changes nothing.
+     */
+    fun voiceListen(ring: String, at: TryId) = inRing(ring) {
+        val state = chain ?: return@inRing
+        if (state.tryOnScreen != at || state.step?.shown != HandshakeMode.VOICE || listeningAt != null) return@inRing
+        listeningAt = at
+        listeningRing = ring
+        heardNothing = false
+        began = clock.nowMs()
+        recognition.pauseForRecognition(ring)
+        publish()
+    }
+
+    /**
+     * A listen ended. The ring's sound comes back first, whatever was heard. Words that are the phrase ([SpokenPhrase]) pass the try and any
+     * other words fail it; nothing heard (or only blanks) is not a try and the words say so; a recogniser that cannot be used asks the step's
+     * fallback, which is not a try either. What was heard is compared and dropped. A report about a try that is not being listened for
+     * changes nothing.
+     */
+    fun voiceHeard(ring: String, at: TryId, heard: Heard) = inRing(ring) {
+        val state = chain ?: return@inRing
+        if (listeningAt != at || state.tryOnScreen != at || state.step?.shown != HandshakeMode.VOICE) return@inRing
+        val startedAt = began
+        stopListening()
+        when (heard) {
+            is Heard.Words -> if (SpokenPhrase.heardAnything(heard.guesses)) {
+                val right = SpokenPhrase.matches(heard.guesses, phrase)
+                advance(if (right) ChainEvent.Passed(at) else ChainEvent.Failed(at), clock.nowMs(), startedAt)
+            } else {
+                nothingHeard()
+            }
+            Heard.Nothing -> nothingHeard()
+            Heard.Unavailable -> replaced(ChainRunner.advance(state, ChainEvent.Unavailable(state.step!!.position)))
+        }
+    }
+
+    private fun nothingHeard() {
+        began = null
+        heardNothing = true
+        publish()
+    }
+
+    /**
+     * The microphone cannot be used now, or the person said they cannot speak (the "Cannot speak?" button): as [qrUnavailable], for a step
+     * that listens. A listen that is open is stopped first, and the ring's sound comes back. It is not a try.
+     */
+    fun voiceUnavailable(ring: String, at: TryId) {
+        inRing(ring) { if (listeningAt == at) stopListening() }
+        deviceUnavailable(ring, at, HandshakeMode.VOICE)
+    }
+
+    /** Stops listening, if the phone is: the ring's sound comes back. */
+    private fun stopListening() {
+        val ring = listeningRing
+        listeningAt = null
+        listeningRing = null
+        if (ring != null) recognition.resumeAfterRecognition(ring)
+    }
+
+    /** A listen belongs to its try: once another try is on screen (a change of step or of way, a turn to another step), it is over. */
+    private fun settleListening() {
+        if (listeningAt != null && chain?.tryOnScreen != listeningAt) stopListening()
+    }
+
     private fun deviceUnavailable(ring: String, at: TryId, mode: HandshakeMode) = inRing(ring) {
         val state = chain ?: return@inRing
         val step = state.step ?: return@inRing
@@ -780,6 +869,8 @@ class ReveilleViewModel @Inject constructor(
         _friction.value = null
         // The clock of a begun try stops at the tap, not when the database has answered: it must not write a time-out after the silence.
         timer?.cancel()
+        // A listen is over too. The silence stops the ring anyway; this only lets go of the quiet.
+        stopListening()
         val id = occurrenceId ?: return
         val step = chain?.step
         val tryId = chain?.tryOnScreen
@@ -833,4 +924,10 @@ class ReveilleViewModel @Inject constructor(
     }
 
     val reasons: List<SkipReasonCode> = SkipReasonCode.values().toList()
+
+    /** A view model that goes away while the phone listens must not leave the ring quiet (the service's own bound is the second guard). */
+    override fun onCleared() {
+        stopListening()
+        super.onCleared()
+    }
 }

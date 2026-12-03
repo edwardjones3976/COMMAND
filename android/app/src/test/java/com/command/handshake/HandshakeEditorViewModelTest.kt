@@ -155,14 +155,12 @@ class HandshakeEditorViewModelTest {
     }
 
     @Test
-    fun `a way that another step already uses, or that is only planned, cannot be chosen`() {
+    fun `a way that another step already uses cannot be chosen`() {
         open("builtin_steady")
         vm.addStep()
         val first = editing().steps[0].key
 
         vm.setMode(first, HandshakeMode.CONFIRM_SEQUENCE) // the second step has it
-        assertEquals(HandshakeMode.HOLD, editing().steps[0].mode)
-        vm.setMode(first, HandshakeMode.VOICE) // planned
         assertEquals(HandshakeMode.HOLD, editing().steps[0].mode)
         vm.setMode(first, HandshakeMode.TYPING)
         assertEquals(HandshakeMode.TYPING, editing().steps[0].mode)
@@ -818,44 +816,48 @@ class HandshakeEditorViewModelTest {
         assertEquals(StepSpec(HandshakeMode.HOLD, 3, 90, 3), hold.toSpec())
     }
 
-    // --- a way that is only planned is judged by the way that will be asked ---------------------------------------------
+    // --- a phrase to say is built (M13c): it can be chosen, and it is its own way beside typing -------------------------
 
-    private fun openWithPlanned(vararg modes: HandshakeMode) {
+    private fun openWith(vararg modes: HandshakeMode) {
         val spec = ChainSpec(ChainOp.OR, modes.map { StepSpec(it, 3, 90, if (it == HandshakeMode.HOLD) 3 else 0) })
         runBlocking { profiles.saveChain("builtin_steady", spec) }
         open("builtin_steady")
     }
 
     @Test
-    fun `adding steps to a chain with a planned way never repeats the way it runs as`() {
-        openWithPlanned(HandshakeMode.VOICE) // runs as typing
+    fun `a phrase to say can be chosen for a step, and it has no press`() {
+        open("builtin_steady")
+        val key = editing().steps.single().key
 
-        vm.addStep()
-        vm.addStep()
-        vm.addStep()
+        vm.setMode(key, HandshakeMode.VOICE)
 
-        assertEquals("typing is not added, because the first step runs as typing", listOf(HandshakeMode.VOICE, HandshakeMode.HOLD, HandshakeMode.CONFIRM_SEQUENCE, HandshakeMode.TWO_STEP), modes())
-        assertTrue("and the draft has no problem that the person did nothing to cause", editing().issues.isEmpty())
-    }
-
-    @Test
-    fun `and a way cannot be chosen for a step when another step runs as that way`() {
-        openWithPlanned(HandshakeMode.VOICE, HandshakeMode.HOLD)
-        val hold = editing().steps[1]
-
-        vm.setMode(hold.key, HandshakeMode.TYPING) // the first step runs as typing
-
-        assertEquals(HandshakeMode.HOLD, editing().steps[1].mode)
+        assertEquals(listOf(HandshakeMode.VOICE), modes())
+        assertEquals(0, editing().steps.single().holdSeconds)
         assertTrue(editing().issues.isEmpty())
     }
 
     @Test
-    fun `the planned step itself can be changed to the way it runs as`() {
-        openWithPlanned(HandshakeMode.VOICE, HandshakeMode.HOLD)
+    fun `adding steps beside a phrase to say adds typing too, since the two are different ways`() {
+        openWith(HandshakeMode.VOICE)
 
-        vm.setMode(editing().steps[0].key, HandshakeMode.TYPING)
+        vm.addStep()
+        vm.addStep()
+        vm.addStep()
 
-        assertEquals(listOf(HandshakeMode.TYPING, HandshakeMode.HOLD), modes())
+        assertEquals(listOf(HandshakeMode.VOICE, HandshakeMode.HOLD, HandshakeMode.CONFIRM_SEQUENCE, HandshakeMode.TYPING), modes())
+        assertTrue(editing().issues.isEmpty())
+    }
+
+    @Test
+    fun `typing can be chosen beside a phrase to say, and a second phrase to say cannot`() {
+        openWith(HandshakeMode.VOICE, HandshakeMode.HOLD)
+        val hold = editing().steps[1]
+
+        vm.setMode(hold.key, HandshakeMode.TYPING)
+        assertEquals(listOf(HandshakeMode.VOICE, HandshakeMode.TYPING), modes())
+        vm.setMode(hold.key, HandshakeMode.VOICE)
+        assertEquals("the first step says the phrase already", listOf(HandshakeMode.VOICE, HandshakeMode.TYPING), modes())
+        assertTrue(editing().issues.isEmpty())
     }
 
     // --- a code to scan is built: it can be chosen, and it is its own way ------------------------------------------------
@@ -903,7 +905,7 @@ class HandshakeEditorViewModelTest {
 
     @Test
     fun `new steps start as the ways that need nothing of the phone, and not as a code to scan`() {
-        openWithPlanned(HandshakeMode.TYPING)
+        openWith(HandshakeMode.TYPING)
 
         vm.addStep()
         vm.addStep()

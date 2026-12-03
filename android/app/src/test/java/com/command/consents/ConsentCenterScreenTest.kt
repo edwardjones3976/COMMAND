@@ -115,6 +115,21 @@ class ConsentCenterScreenTest {
     }
 
     @Test
+    fun micVoiceRowRendersAndToggles() {
+        val flips = ArrayList<Pair<ConsentKey, Boolean>>()
+        show(ConsentCenterUiState.Ready(listOf(item(ConsentKey.MIC_VOICE, emptyList()))), onToggle = { key, on -> flips += key to on })
+        compose.onNodeWithText("Microphone for the voice handshake").assertIsDisplayed()
+        compose.onNodeWithText("Listening for the phrase an alarm asks you to say", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("by the phone's own speech recognition", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Never listens in the background", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("never sends your voice anywhere", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag(ConsentTags.switch(ConsentKey.MIC_VOICE)).assertIsOff()
+        compose.onNodeWithTag(ConsentTags.switch(ConsentKey.MIC_VOICE)).assertContentDescriptionEquals("Microphone for the voice handshake")
+        compose.onNodeWithTag(ConsentTags.switch(ConsentKey.MIC_VOICE)).performClick()
+        assertEquals(listOf(ConsentKey.MIC_VOICE to true), flips)
+    }
+
+    @Test
     fun `before anything has been recorded the state is not claimed`() {
         show(everyConsent())
         compose.onNodeWithTag(ConsentTags.state(ConsentKey.NOTIFICATIONS)).assertIsDisplayed()

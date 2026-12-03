@@ -46,10 +46,10 @@ class ChainValidationTest {
         assertEquals(emptyList<ChainIssue>(), issues(*modes.take(ChainLimits.MAX_STEPS).map { step(it) }.toTypedArray()))
         // Five different ways are one step too many.
         assertEquals(listOf(ChainIssue(ChainProblem.TOO_MANY_STEPS)), issues(*modes.map { step(it) }.toTypedArray()))
-        // And a fifth step that is also a way that is there already (voice, not built, runs as typing): both are told.
+        // And a fifth step that is also a way that is there already: both are told.
         assertEquals(
             listOf(ChainIssue(ChainProblem.TOO_MANY_STEPS), ChainIssue(ChainProblem.SAME_WAY_TWICE, 4)),
-            issues(*(modes.take(4) + HandshakeMode.VOICE).map { step(it) }.toTypedArray()),
+            issues(*(modes.take(4) + HandshakeMode.TYPING).map { step(it) }.toTypedArray()),
         )
     }
 
@@ -152,12 +152,19 @@ class ChainValidationTest {
     }
 
     @Test
-    fun `a way that is not built is the same way as the one that takes its place, because that is what the ring asks for`() {
-        assertEquals(listOf(ChainIssue(ChainProblem.SAME_WAY_TWICE, 1)), issues(step(HandshakeMode.VOICE), step(HandshakeMode.TYPING)))
-        assertEquals(listOf(ChainIssue(ChainProblem.SAME_WAY_TWICE, 1)), issues(step(HandshakeMode.TYPING), step(HandshakeMode.VOICE)))
+    fun voicePlusTypingValid() {
+        // M13c: voice is built, so it and typing are two ways, as QR and NFC are beside typing. Nothing saved before can become invalid by
+        // this: voice beside typing could not be saved until now.
+        assertEquals(emptyList<ChainIssue>(), issues(step(HandshakeMode.VOICE), step(HandshakeMode.TYPING)))
+        assertEquals(emptyList<ChainIssue>(), issues(step(HandshakeMode.TYPING), step(HandshakeMode.VOICE)))
+        assertEquals(emptyList<ChainIssue>(), issues(step(HandshakeMode.VOICE), step(HandshakeMode.HOLD), step(HandshakeMode.TYPING)))
+        assertEquals(emptyList<ChainIssue>(), issues(step(HandshakeMode.QR), step(HandshakeMode.NFC), step(HandshakeMode.VOICE), step(HandshakeMode.TYPING)))
         assertEquals(listOf(ChainIssue(ChainProblem.SAME_WAY_TWICE, 1)), issues(step(HandshakeMode.VOICE), step(HandshakeMode.VOICE)))
-        assertEquals(listOf(ChainIssue(ChainProblem.SAME_WAY_TWICE, 2)), issues(step(HandshakeMode.VOICE), step(HandshakeMode.HOLD), step(HandshakeMode.TYPING)))
-        assertEquals("a way that is not built beside a way that is not typing is two different asks", emptyList<ChainIssue>(), issues(step(HandshakeMode.VOICE), step(HandshakeMode.HOLD)))
+    }
+
+    @Test
+    fun everyModeIsOfferedAsItself() {
+        for (mode in HandshakeMode.values()) assertEquals(mode, mode.offered)
     }
 
     @Test
@@ -172,25 +179,24 @@ class ChainValidationTest {
 
     @Test
     fun nfcPlusVoiceIsTwoWays() {
-        // The design expected NFC beside voice to stay SAME_WAY_TWICE; the rule compares HandshakeMode.offered, and NFC is now offered as
-        // itself while voice is still offered as typing, so the two are two ways (as QR beside voice already was). NFC beside voice beside
-        // typing still asks for typing twice.
+        // NFC beside voice was already two ways (M13b: voice was offered as typing); since M13c voice is offered as itself, so NFC, voice
+        // and typing are three ways, which could not be saved before.
         assertEquals(emptyList<ChainIssue>(), issues(step(HandshakeMode.NFC), step(HandshakeMode.VOICE)))
         assertEquals(emptyList<ChainIssue>(), issues(step(HandshakeMode.QR), step(HandshakeMode.VOICE)))
-        assertEquals(listOf(ChainIssue(ChainProblem.SAME_WAY_TWICE, 2)), issues(step(HandshakeMode.NFC), step(HandshakeMode.VOICE), step(HandshakeMode.TYPING)))
+        assertEquals(emptyList<ChainIssue>(), issues(step(HandshakeMode.NFC), step(HandshakeMode.VOICE), step(HandshakeMode.TYPING)))
     }
 
     @Test
     fun `QR is built, so it and typing are two ways, whatever the phone can do, because what is saved never depends on the phone`() {
         assertEquals(emptyList<ChainIssue>(), issues(step(HandshakeMode.QR), step(HandshakeMode.TYPING)))
         assertEquals(emptyList<ChainIssue>(), issues(step(HandshakeMode.TYPING), step(HandshakeMode.QR)))
-        assertEquals("QR beside a way that is not built is two ways too", emptyList<ChainIssue>(), issues(step(HandshakeMode.QR), step(HandshakeMode.VOICE)))
+        assertEquals("QR beside voice is two ways too", emptyList<ChainIssue>(), issues(step(HandshakeMode.QR), step(HandshakeMode.VOICE)))
         assertEquals(listOf(ChainIssue(ChainProblem.SAME_WAY_TWICE, 1)), issues(step(HandshakeMode.QR), step(HandshakeMode.QR)))
-        assertEquals(listOf(ChainIssue(ChainProblem.SAME_WAY_TWICE, 2)), issues(step(HandshakeMode.QR), step(HandshakeMode.TYPING), step(HandshakeMode.VOICE)))
+        assertEquals(emptyList<ChainIssue>(), issues(step(HandshakeMode.QR), step(HandshakeMode.TYPING), step(HandshakeMode.VOICE)))
     }
 
     @Test
-    fun `a way that is not built, or not yet checked on a phone, can be named, because the engine runs its fallback and says so`() {
+    fun `a way not yet checked on a phone can be named, because the engine runs its fallback when the phone cannot and says so`() {
         for (mode in listOf(HandshakeMode.QR, HandshakeMode.NFC, HandshakeMode.VOICE)) {
             assertEquals("$mode", emptyList<ChainIssue>(), ChainSpec(ChainOp.OR, listOf(step(mode))).issues())
         }

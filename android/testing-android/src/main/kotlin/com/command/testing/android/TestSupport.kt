@@ -70,6 +70,12 @@ class FakeRingOutput : RingOutput {
     override fun start() { starts++; ringing = true }
     override fun stop() { stops++; ringing = false }
     override fun duck(ducked: Boolean) { this.ducked = ducked; ducks += ducked }
+
+    var hushed = false
+        private set
+    val hushes = ArrayList<Boolean>()
+
+    override fun hush(hushed: Boolean) { this.hushed = hushed; hushes += hushed }
 }
 
 /**

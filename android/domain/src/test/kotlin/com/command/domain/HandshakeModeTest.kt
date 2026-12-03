@@ -11,7 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** M13b: NFC is built and needs the phone, and stays planned until the hardware sign-off; voice is unchanged. */
+/** M13b: NFC is built and needs the phone; M13c: so is voice. Both stay planned until the hardware sign-off. */
 class HandshakeModeTest {
 
     @Test
@@ -21,25 +21,27 @@ class HandshakeModeTest {
         assertTrue("labelled planned until DC2", NFC.planned)
         assertEquals(NFC, NFC.offered)
         assertEquals(TYPING, NFC.fallback)
-        assertEquals(setOf(QR, NFC), HandshakeMode.values().filter { it.needsDevice }.toSet())
+        assertEquals(setOf(QR, NFC, VOICE), HandshakeMode.values().filter { it.needsDevice }.toSet())
     }
 
     @Test
-    fun voiceUnchanged() {
-        assertFalse(VOICE.built)
-        assertFalse(VOICE.needsDevice)
-        assertTrue(VOICE.planned)
+    fun voiceBuiltNeedsDeviceStillPlannedOffersItself() {
+        assertTrue(VOICE.built)
+        assertTrue(VOICE.needsDevice)
+        assertTrue("labelled planned until DC2", VOICE.planned)
         assertEquals(TYPING, VOICE.fallback)
-        assertEquals(TYPING, VOICE.offered)
+        assertEquals(VOICE, VOICE.offered)
     }
 
     @Test
-    fun capabilityAllHoldsQrAndNfc() {
-        assertEquals(HandshakeCapability(setOf(QR, NFC)), HandshakeCapability.ALL)
+    fun capabilityAllHoldsQrNfcAndVoice() {
+        assertEquals(HandshakeCapability(setOf(QR, NFC, VOICE)), HandshakeCapability.ALL)
         assertTrue(HandshakeCapability.ALL.canRun(NFC))
         assertFalse(HandshakeCapability.NONE.canRun(NFC))
         assertTrue(HandshakeCapability(setOf(QR)).canRun(QR))
         assertFalse(HandshakeCapability(setOf(QR)).canRun(NFC))
-        assertTrue("voice needs nothing of the phone, since it runs as typing", HandshakeCapability.NONE.canRun(VOICE))
+        assertFalse("voice needs the phone now", HandshakeCapability.NONE.canRun(VOICE))
+        assertTrue(HandshakeCapability(setOf(VOICE)).canRun(VOICE))
+        assertFalse(HandshakeCapability(setOf(QR, NFC)).canRun(VOICE))
     }
 }

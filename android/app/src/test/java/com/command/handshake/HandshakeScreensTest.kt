@@ -67,6 +67,8 @@ class HandshakeScreensTest {
         var saved = 0
         var standard = 0
 
+        var consents = 0
+
         fun actions(onOpenCodes: (HandshakeMode) -> Unit = {}) = HandshakeEditorActions(
             onBack = { back++ },
             onSetOp = { ops += it },
@@ -80,6 +82,7 @@ class HandshakeScreensTest {
             onSave = { saved++ },
             onUseStandard = { standard++ },
             onOpenCodes = onOpenCodes,
+            onOpenConsents = { consents++ },
         )
     }
 
@@ -170,15 +173,15 @@ class HandshakeScreensTest {
     }
 
     @Test
-    fun `a chain that names a way that is only planned says what the ring asks for in its place`() {
-        val planned = ChainSpec(ChainOp.OR, listOf(StepSpec(HandshakeMode.VOICE, 3, 90), StepSpec(HandshakeMode.HOLD, 3, 90, 4)))
+    fun `a chain with a phrase to say says that it asks for typing when the phone cannot listen`() {
+        val voice = ChainSpec(ChainOp.OR, listOf(StepSpec(HandshakeMode.VOICE, 3, 90), StepSpec(HandshakeMode.HOLD, 3, 90, 4)))
         compose.setContent {
             CommandTheme(darkTheme = true) {
-                HandshakeProfilesScreen(HandshakeProfilesUiState.Ready(listOf(profile("p", "Planned", 3, own = planned)), inUse = emptySet()), onBack = {}, onEdit = {})
+                HandshakeProfilesScreen(HandshakeProfilesUiState.Ready(listOf(profile("p", "Voice", 3, own = voice)), inUse = emptySet()), onBack = {}, onEdit = {})
             }
         }
 
-        compose.onNodeWithText("Any one of: Say a phrase (planned; for now: Type a phrase), Hold the button for 4 seconds").assertIsDisplayed()
+        compose.onNodeWithText("Any one of: Say a phrase (or Type a phrase when the phone cannot), Hold the button for 4 seconds").assertIsDisplayed()
     }
 
     @Test
@@ -264,15 +267,17 @@ class HandshakeScreensTest {
     // --- the editor: a step -----------------------------------------------------------------------------------------
 
     @Test
-    fun `every way is a choice, the one in use is selected, planned ones are disabled and say so, and so is one another step uses`() {
+    fun `every way is a choice, the one in use is selected, and one another step uses is disabled`() {
         showEditor(editing(listOf(step(0, HandshakeMode.HOLD, hold = 3), step(1, HandshakeMode.TYPING))))
 
         compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.HOLD)).assertIsSelected().assertIsEnabled()
         compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.CONFIRM_SEQUENCE)).assertIsNotSelected().assertIsEnabled()
         compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.TYPING)).assertIsNotEnabled() // the second step has it
         compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.TWO_STEP)).assertIsEnabled()
-        compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.VOICE)).assertIsNotEnabled()
-        compose.onAllNodesWithTextCount("Say a phrase (planned)", 2)
+        // A phrase to say is built (M13c) and can be chosen, and still says that it has not been checked on a phone.
+        compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.VOICE)).assertIsEnabled().assertIsNotSelected()
+        compose.onAllNodesWithTextCount("Say a phrase (not yet checked on a phone)", 2)
+        compose.onAllNodesWithTextCount("Say a phrase (planned)", 0)
         // A tag to touch is built (M13b) and can be chosen, and still says that it has not been checked on a phone.
         compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.NFC)).assertIsEnabled().assertIsNotSelected()
         compose.onAllNodesWithTextCount("Touch a tag (not yet checked on a phone)", 2)
@@ -701,12 +706,28 @@ class HandshakeScreensTest {
     }
 
     @Test
-    fun `a planned way that is in a chain says that it runs as typing`() {
-        showEditor(editing(listOf(step(0, HandshakeMode.VOICE))))
-        compose.onNodeWithText("This way is not built yet. For now the alarm asks for this instead: Type a phrase.").assertIsDisplayed()
-        compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.VOICE)).assertIsSelected()
+    fun `a phrase to say says what it needs and leads to the microphone consent`() {
+        val calls = showEditor(editing(listOf(step(0, HandshakeMode.VOICE))))
+
+        compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.VOICE)).assertIsSelected().assertIsEnabled()
+        compose.onNodeWithTag(HandshakeTags.voiceNeeds(0)).assertIsDisplayed()
+        compose.onNodeWithText("your voice never leaves the phone", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("This way is not built yet", substring = true).assertDoesNotExistFor()
         compose.onNodeWithTag(HandshakeTags.tags(0)).assertDoesNotExistFor()
         compose.onNodeWithTag(HandshakeTags.codes(0)).assertDoesNotExistFor()
+        compose.onNodeWithTag(HandshakeTags.voiceConsent(0)).assertHeightIsAtLeast(48.dp).performClick()
+
+        assertEquals(1, calls.consents)
+    }
+
+    @Test
+    fun `only a step that listens says what listening needs`() {
+        showEditor(editing(listOf(step(0, HandshakeMode.HOLD, hold = 3), step(1, HandshakeMode.VOICE))))
+
+        compose.onNodeWithTag(HandshakeTags.voiceNeeds(0)).assertDoesNotExistFor()
+        compose.onNodeWithTag(HandshakeTags.voiceConsent(0)).assertDoesNotExistFor()
+        compose.onNodeWithTag(HandshakeTags.voiceNeeds(1)).assertExists()
+        compose.onNodeWithTag(HandshakeTags.voiceConsent(1)).assertExists()
     }
 
     // --- the editor: adding, saving, the problems -------------------------------------------------------------------
@@ -1109,25 +1130,25 @@ class HandshakeScreensTest {
     }
 
     @Test
-    fun `a planned way does not say that a step uses it, because no step asks for it, even when the way it runs as is used`() {
+    fun `a phrase to say is its own way, so typing in another step leaves it free`() {
         showEditor(editing(listOf(step(0, HandshakeMode.HOLD, hold = 3), step(1, HandshakeMode.TYPING))))
 
         for (index in 0..1) {
             val chip = compose.onNodeWithTag(HandshakeTags.mode(index, HandshakeMode.VOICE))
-            chip.assertIsNotEnabled()
+            chip.assertIsEnabled()
             assertEquals("step ${index + 1}, VOICE", null, chip.stateDescription())
         }
-        assertEquals("while the way that is built still says which step has it", "Used in step 2", compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.TYPING)).stateDescription())
+        assertEquals("Used in step 2", compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.TYPING)).stateDescription())
     }
 
     @Test
-    fun `a planned way that runs as typing takes typing, so no other step can choose it, and the chip says which step has it`() {
+    fun `a step that says a phrase does not take typing, and another step's voice chip says which step has it`() {
         showEditor(editing(listOf(step(0, HandshakeMode.VOICE), step(1, HandshakeMode.HOLD, hold = 3))))
 
-        compose.onNodeWithTag(HandshakeTags.mode(1, HandshakeMode.TYPING)).assertIsNotEnabled()
-        assertEquals("Used in step 1", compose.onNodeWithTag(HandshakeTags.mode(1, HandshakeMode.TYPING)).stateDescription())
-        compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.TYPING)).assertIsEnabled()
-        assertEquals("the step that has it can still choose it itself", null, compose.onNodeWithTag(HandshakeTags.mode(0, HandshakeMode.TYPING)).stateDescription())
+        compose.onNodeWithTag(HandshakeTags.mode(1, HandshakeMode.TYPING)).assertIsEnabled()
+        assertEquals(null, compose.onNodeWithTag(HandshakeTags.mode(1, HandshakeMode.TYPING)).stateDescription())
+        compose.onNodeWithTag(HandshakeTags.mode(1, HandshakeMode.VOICE)).assertIsNotEnabled()
+        assertEquals("Used in step 1", compose.onNodeWithTag(HandshakeTags.mode(1, HandshakeMode.VOICE)).stateDescription())
     }
 
     // --- dismissing the questions: nothing is thrown away by a graze -------------------------------------------------------

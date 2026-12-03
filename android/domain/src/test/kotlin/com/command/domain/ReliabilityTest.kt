@@ -107,7 +107,7 @@ class ReliabilityTest {
         assertEquals(
             listOf(
                 ConsentKey.NOTIFICATIONS, ConsentKey.EXACT_ALARM, ConsentKey.FULL_SCREEN, ConsentKey.VOLUME_CONTROL, ConsentKey.CALENDAR_READ,
-                ConsentKey.CAMERA_QR, ConsentKey.NFC,
+                ConsentKey.CAMERA_QR, ConsentKey.NFC, ConsentKey.MIC_VOICE,
             ),
             ConsentBoundaries.all.map { it.key },
         )
@@ -117,9 +117,17 @@ class ReliabilityTest {
 
     @Test
     fun `the tag consent for the NFC handshake comes right after the camera, is the app's own, and withdraws nothing else`() {
-        assertEquals(ConsentKey.NFC, ConsentBoundaries.all.last().key)
+        assertEquals(ConsentKey.NFC, ConsentBoundaries.all[ConsentBoundaries.all.indexOfFirst { it.key == ConsentKey.CAMERA_QR } + 1].key)
         assertEquals(ConsentOwner.APP, ConsentBoundaries.all.single { it.key == ConsentKey.NFC }.owner)
         assertEquals(emptyList<ConsentKey>(), ConsentCascade.dependents(ConsentKey.NFC))
+    }
+
+    @Test
+    fun `the microphone consent for the voice handshake comes last, is the app's own, and withdraws only the network recogniser's`() {
+        assertEquals(ConsentKey.MIC_VOICE, ConsentBoundaries.all.last().key)
+        assertEquals(ConsentOwner.APP, ConsentBoundaries.all.single { it.key == ConsentKey.MIC_VOICE }.owner)
+        assertEquals(listOf(ConsentKey.MIC_VOICE_NETWORK), ConsentCascade.dependents(ConsentKey.MIC_VOICE))
+        assertTrue("the network recogniser is never asked for, so it is not listed", ConsentBoundaries.all.none { it.key == ConsentKey.MIC_VOICE_NETWORK })
     }
 
     // --- how recent alarms are read --------------------------------------------------------------------------

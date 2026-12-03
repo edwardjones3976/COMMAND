@@ -67,6 +67,7 @@ object SettingsTags {
     const val LINK_CALENDARS = "settings_link_calendars"
     const val LINK_PROFILES = "settings_link_profiles"
     const val LINK_REST_WINDOWS = "settings_link_rest_windows"
+    const val LINK_ACCESSIBILITY = "settings_link_accessibility"
 }
 
 @Composable
@@ -80,6 +81,7 @@ fun SettingsRoute(
     onOpenCalendars: () -> Unit = {},
     onOpenProfiles: () -> Unit = {},
     onOpenRestWindows: () -> Unit = {},
+    onOpenAccessibility: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -96,6 +98,7 @@ fun SettingsRoute(
         onOpenCalendars = onOpenCalendars,
         onOpenProfiles = onOpenProfiles,
         onOpenRestWindows = onOpenRestWindows,
+        onOpenAccessibility = onOpenAccessibility,
         version = com.command.BuildConfig.VERSION_NAME,
         onPause = viewModel::pauseFor,
         onEndPause = viewModel::endPause,
@@ -123,6 +126,7 @@ fun SettingsScreen(
     onOpenCalendars: () -> Unit = {},
     onOpenProfiles: () -> Unit = {},
     onOpenRestWindows: () -> Unit = {},
+    onOpenAccessibility: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -181,6 +185,7 @@ fun SettingsScreen(
                 item { Link(R.string.settings_link_history, onOpenHistory, SettingsTags.LINK_HISTORY) }
                 item { Link(R.string.settings_link_reliability, onOpenReliability, SettingsTags.LINK_RELIABILITY) }
                 item { Link(R.string.settings_link_consents, onOpenConsents, SettingsTags.LINK_CONSENTS) }
+                item { Link(R.string.settings_link_accessibility, onOpenAccessibility, SettingsTags.LINK_ACCESSIBILITY) }
                 item { Link(R.string.settings_link_data, onOpenData, SettingsTags.LINK_DATA) }
                 item {
                     Column(Modifier.padding(top = 16.dp).testTag(SettingsTags.ABOUT), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -67,18 +67,20 @@ class ChainJsonTest {
     }
 
     @Test
-    fun `a way that is only planned is a way, it is stored and read back, and the ring runs its fallback`() {
-        for (planned in listOf(HandshakeMode.QR, HandshakeMode.NFC, HandshakeMode.VOICE)) {
-            val chain = ChainSpec(ChainOp.OR, listOf(StepSpec(planned, 3, 90)))
-            assertEquals("$planned", chain, ChainJson.decode(ChainJson.encode(chain)))
+    fun `every way that needs the phone is a way, it is stored and read back`() {
+        for (way in listOf(HandshakeMode.QR, HandshakeMode.NFC, HandshakeMode.VOICE)) {
+            val chain = ChainSpec(ChainOp.OR, listOf(StepSpec(way, 3, 90)))
+            assertEquals("$way", chain, ChainJson.decode(ChainJson.encode(chain)))
         }
     }
 
     @Test
-    fun `a way that is not built and the way that takes its place are the same way twice`() {
+    fun voicePlusTypingRoundTripsValid() {
+        // M13c: VOICE is built, so a phrase to say and a phrase to type are two ways, as a tag and typing are.
         val text = "{\"op\":\"OR\",\"steps\":[{\"mode\":\"VOICE\",\"tries\":3,\"timeoutSeconds\":90},{\"mode\":\"TYPING\",\"tries\":3,\"timeoutSeconds\":90}]}"
-        assertNull(ChainJson.decode(text))
-        assertNotNull(ChainJson.decode(text.replace("TYPING", "HOLD")))
+        val chain = ChainSpec(ChainOp.OR, listOf(StepSpec(HandshakeMode.VOICE, 3, 90), StepSpec(HandshakeMode.TYPING, 3, 90)))
+        assertEquals(chain, ChainJson.decode(text))
+        assertEquals(chain, ChainJson.decode(ChainJson.encode(chain)))
     }
 
     @Test

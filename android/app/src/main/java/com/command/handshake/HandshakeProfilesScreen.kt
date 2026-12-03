@@ -116,6 +116,9 @@ object HandshakeTags {
     fun nfcNeeds(index: Int) = "handshake_step_${index}_nfc_needs"
     /** The way from a step that touches a tag to the registered tags. One per step, as [codes] is, since a draft can hold more than one. */
     fun tags(index: Int) = "handshake_step_${index}_tags"
+    fun voiceNeeds(index: Int) = "handshake_step_${index}_voice_needs"
+    /** The way from a step that listens for a phrase to the microphone consent. */
+    fun voiceConsent(index: Int) = "handshake_step_${index}_voice_consent"
     const val CODES = "handshake_codes"
 }
 

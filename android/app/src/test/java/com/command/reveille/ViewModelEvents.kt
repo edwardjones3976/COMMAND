@@ -38,3 +38,9 @@ internal fun ReveilleViewModel.qrUnavailable(at: TryId) = qrUnavailable(ring(), 
 internal fun ReveilleViewModel.nfcRead(at: TryId, read: TagRead) = nfcRead(ring(), at, read)
 
 internal fun ReveilleViewModel.nfcUnavailable(at: TryId) = nfcUnavailable(ring(), at)
+
+internal fun ReveilleViewModel.voiceListen(at: TryId) = voiceListen(ring(), at)
+
+internal fun ReveilleViewModel.voiceHeard(at: TryId, heard: Heard) = voiceHeard(ring(), at, heard)
+
+internal fun ReveilleViewModel.voiceUnavailable(at: TryId) = voiceUnavailable(ring(), at)
