@@ -101,6 +101,13 @@ object ReveilleTags {
     const val NFC_WORDS = "reveille_nfc_words"
     const val NFC_INSTRUCTION = "reveille_nfc_instruction"
     const val NFC_CANNOT_TOUCH = "reveille_nfc_cannot_touch"
+    const val VOICE_AREA = "reveille_voice_area"
+    const val VOICE_WORDS = "reveille_voice_words"
+    const val VOICE_PHRASE = "reveille_voice_phrase"
+    const val VOICE_SPEAK = "reveille_voice_speak"
+    const val VOICE_LISTENING = "reveille_voice_listening"
+    const val VOICE_HEARD_NOTHING = "reveille_voice_heard_nothing"
+    const val VOICE_CANNOT_SPEAK = "reveille_voice_cannot_speak"
     fun alternative(position: Int) = "reveille_alternative_$position"
     const val HANDSHAKE_PROMPT = "reveille_handshake_prompt"
     const val UNSPOKEN_LINE = "reveille_unspoken_line"
@@ -137,6 +144,12 @@ class ReveilleActions(
     val onNfcRead: (TryId, TagRead) -> Unit = { _, _ -> },
     /** The tag reader cannot be used now, or the person cannot touch a tag, while the try [TryId] was on screen. */
     val onNfcUnavailable: (TryId) -> Unit = {},
+    /** The person tapped Speak for the try [TryId]: the phone listens once. */
+    val onVoiceListen: (TryId) -> Unit = {},
+    /** A listen for the try [TryId] ended: what was heard, nothing, or that the recogniser cannot be used. */
+    val onVoiceHeard: (TryId, Heard) -> Unit = { _, _ -> },
+    /** The person cannot speak now, while the try [TryId] was on screen. */
+    val onVoiceUnavailable: (TryId) -> Unit = {},
     val onSilence: () -> Unit,
     val onResume: () -> Unit,
     val onStarted: () -> Unit,
@@ -277,6 +290,7 @@ private fun Firing(state: ReveilleUiState.Firing, actions: ReveilleActions) {
                     is Challenge.Hold -> HoldArea(state, challenge, actions)
                     is Challenge.Qr -> QrArea(state, challenge, actions)
                     is Challenge.Nfc -> NfcArea(state, challenge, actions)
+                    is Challenge.Voice -> VoiceArea(state, challenge, actions)
                     else -> Column(
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -297,6 +311,7 @@ private fun Firing(state: ReveilleUiState.Firing, actions: ReveilleActions) {
                             is Challenge.Hold -> Unit
                             is Challenge.Qr -> Unit
                             is Challenge.Nfc -> Unit
+                            is Challenge.Voice -> Unit
                         }
                         Alternatives(state.alternatives, actions.onSwitch)
                     }
@@ -484,6 +499,47 @@ private fun NfcArea(state: ReveilleUiState.Firing, nfc: Challenge.Nfc, actions: 
             modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp).testTag(ReveilleTags.NFC_CANNOT_TOUCH),
         ) {
             Text(stringResource(R.string.nfc_cannot_touch), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * A phrase to say: the words (the title, the phrase in large type, a wrong phrase or nothing heard said so, the other ways) scroll in the
+ * room that is left, and under them, out of anything that scrolls, Speak and "Cannot speak? Type a phrase instead", always in view. Speak
+ * makes the phone listen once ([LocalVoiceListener], composed only while it listens); the ring is quiet meanwhile and comes back when the
+ * listen ends. Nothing heard is not a try. No clock runs here, so waiting is never a try. Safety silence is apart from all of this and is
+ * never covered or replaced by it.
+ */
+@Composable
+private fun VoiceArea(state: ReveilleUiState.Firing, voice: Challenge.Voice, actions: ReveilleActions) {
+    Column(modifier = Modifier.fillMaxSize().testTag(ReveilleTags.VOICE_AREA), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().testTag(ReveilleTags.VOICE_WORDS).verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TitleBlock(state)
+                VoiceWords(voice)
+                Alternatives(state.alternatives, actions.onSwitch)
+            }
+        }
+        if (voice.listening) {
+            // One listen per try: a new try is a new listen, and its answer always carries the try it was made for.
+            key(voice.tryId) { LocalVoiceListener.current.Listen(onDone = { actions.onVoiceHeard(voice.tryId, it) }) }
+        }
+        Button(
+            onClick = { actions.onVoiceListen(voice.tryId) },
+            enabled = !voice.listening,
+            modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 64.dp).testTag(ReveilleTags.VOICE_SPEAK),
+        ) {
+            Text(
+                stringResource(if (voice.listening) R.string.ring_voice_listening_button else R.string.ring_voice_speak),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
+        OutlinedButton(
+            onClick = { actions.onVoiceUnavailable(voice.tryId) },
+            modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp).testTag(ReveilleTags.VOICE_CANNOT_SPEAK),
+        ) {
+            Text(stringResource(R.string.ring_voice_cannot_speak), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         }
     }
 }

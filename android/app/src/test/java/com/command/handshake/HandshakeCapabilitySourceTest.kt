@@ -32,7 +32,8 @@ import javax.inject.Inject
 
 /**
  * The phone as the ring reads it: QR is ready only with the consent, the permission, a camera and a registered code, all four at once; NFC
- * only with its consent, a reader that is ready now ([NfcStatus]) and a registered tag, all three at once. The two never depend on each other.
+ * only with its consent, a reader that is ready now ([NfcStatus]) and a registered tag, all three at once; voice only with its consent, the
+ * microphone permission and on-device recognition for the phone's language ([VoiceStatus]). None depends on another.
  */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
@@ -45,6 +46,7 @@ class HandshakeCapabilitySourceTest {
     @Inject lateinit var consents: ConsentStore
     @Inject lateinit var tokens: TokenRepository
     @Inject lateinit var boundNfc: NfcStatus
+    @Inject lateinit var boundVoice: VoiceStatus
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
 
@@ -106,9 +108,10 @@ class HandshakeCapabilitySourceTest {
     // --- NFC ---------------------------------------------------------------------------------------------------
 
     private val nfc = FakeNfcStatus()
+    private val voice = FakeVoiceStatus(VoiceAvailability.NONE)
 
-    /** The phone's own reading, with NFC as [nfc] says. */
-    private fun withNfc() = AndroidHandshakeCapabilitySource(app, consents, tokens, nfc)
+    /** The phone's own reading, with NFC as [nfc] says and speech recognition as [voice] says (none, unless a test of voice sets it). */
+    private fun withNfc() = AndroidHandshakeCapabilitySource(app, consents, tokens, nfc, voice)
 
     private fun nfcReady(source: AndroidHandshakeCapabilitySource = withNfc()) = runBlocking { source.current() }
 
@@ -160,7 +163,64 @@ class HandshakeCapabilitySourceTest {
         everything()
         everythingNfc()
         assertEquals(HandshakeCapability(setOf(HandshakeMode.QR, HandshakeMode.NFC)), nfcReady())
+    }
+
+    // --- voice (M13c) ------------------------------------------------------------------------------------------
+
+    private fun everythingVoice() = runBlocking {
+        consents.grant(ConsentKey.MIC_VOICE)
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        voice.now = VoiceAvailability.READY
+    }
+
+    @Test
+    fun voiceReadyWithConsentPermissionAndOnDeviceRecognition() {
+        everythingVoice()
+        assertEquals(HandshakeCapability(setOf(HandshakeMode.VOICE)), nfcReady())
+        assertTrue("the recogniser was asked", voice.reads > 0)
+    }
+
+    @Test
+    fun eachVoiceConditionMissingRemovesVoice() {
+        val missing: List<Pair<String, () -> Unit>> = listOf(
+            "no consent" to { runBlocking { consents.revoke(ConsentKey.MIC_VOICE) } },
+            "no microphone permission" to { shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO) },
+            "no on-device recogniser" to { voice.now = VoiceAvailability.NONE },
+            "no model for the phone's language" to { voice.now = VoiceAvailability.NO_LANGUAGE },
+        )
+        for ((why, take) in missing) {
+            everythingVoice()
+            take()
+            assertEquals(why, HandshakeCapability.NONE, nfcReady())
+        }
+    }
+
+    @Test
+    fun theRecogniserIsNotAskedUntilTheConsentAndPermissionHold() {
+        voice.now = VoiceAvailability.READY
+        nfcReady()
+        assertEquals("no consent: the recogniser is left alone", 0, voice.reads)
+        runBlocking { consents.grant(ConsentKey.MIC_VOICE) }
+        shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
+        nfcReady()
+        assertEquals("no permission: still left alone", 0, voice.reads)
+    }
+
+    @Test
+    fun allThreeReadyGivesAll() {
+        everything()
+        everythingNfc()
+        everythingVoice()
         assertEquals(HandshakeCapability.ALL, nfcReady())
+    }
+
+    @Test
+    fun `the app binds the phone's own speech recognition, which on a phone without a microphone cannot listen`() {
+        everythingVoice()
+        // Without a microphone the recogniser is never made (nor is the main thread asked for, which this test holds).
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_MICROPHONE, false)
+        assertEquals(AndroidVoiceStatus::class.java, boundVoice::class.java)
+        assertEquals(HandshakeCapability.NONE, ready())
     }
 
     @Test

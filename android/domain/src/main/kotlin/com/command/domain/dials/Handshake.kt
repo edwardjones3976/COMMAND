@@ -15,31 +15,30 @@ enum class HandshakeMode {
         }
 
     /**
-     * Whether this challenge is built: its rules are in :domain and the app has a screen that asks for it. Hold, the confirmation sequence,
-     * typing, two-step, QR and NFC (M13b) are; voice is not yet (it needs a microphone and its own consent, spec section 4). A chain that
-     * names one that is not built is run with the mode [offered] in its place, and the record says so. This is a static rule: it never
+     * Whether this challenge is built: its rules are in :domain and the app has a screen that asks for it. Every one is since M13c (voice,
+     * the last). A chain that names one that is not built would be run with the mode [offered] in its place, and the record would say so;
+     * the rule stays, for a way that is added later before it is built. This is a static rule: it never
      * depends on the phone, so what is saved reads the same on every phone. Whether the phone can do a built mode right now is
      * [needsDevice] and [com.command.domain.handshake.HandshakeCapability], not this.
      */
     val built: Boolean
         get() = when (this) {
-            HOLD, CONFIRM_SEQUENCE, TYPING, TWO_STEP, QR, NFC -> true
-            VOICE -> false
+            HOLD, CONFIRM_SEQUENCE, TYPING, TWO_STEP, QR, NFC, VOICE -> true
         }
 
     /**
      * Whether this challenge needs something of the phone that it may not have right now (a camera or a tag reader, a consent, a permission,
      * a registered code or tag). A ring asks for such a mode only when [com.command.domain.handshake.HandshakeCapability] says the phone can do
-     * it; otherwise the step runs its fallback and a row says so. QR and NFC. Voice is not built, so it needs nothing of the phone yet: it is
-     * offered as typing.
+     * it; otherwise the step runs its fallback and a row says so. QR, NFC and voice (M13c: a microphone, its consent and permission, and
+     * speech recognition on the phone itself for its language).
      */
     val needsDevice: Boolean
-        get() = this == QR || this == NFC
+        get() = this == QR || this == NFC || this == VOICE
 
     /**
      * Whether this challenge is not yet signed off on hardware: built or not, it has not been checked on a phone. The screens use it for the
-     * label; it changes nothing the engine does. QR, NFC and voice. NFC is built (M13b) but stays planned until the owner's hardware sign-off
-     * (DC2); this changes only then.
+     * label; it changes nothing the engine does. QR, NFC and voice. All three are built (M13a to M13c) and stay planned until the owner's
+     * hardware sign-off (DC2); this changes only then.
      */
     val planned: Boolean
         get() = when (this) {

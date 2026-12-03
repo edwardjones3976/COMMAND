@@ -21,10 +21,10 @@ enum class ChainProblem {
 
     /**
      * The same way twice in one chain asks for the same thing twice, and gives nothing to turn to. It is the way that will be asked that
-     * counts: a way that is not built (voice) runs as typing, so it and typing are the same way. QR and NFC are built, so each of them and
-     * typing are two ways, whatever the phone can do: the rule is static ([HandshakeMode.offered]), so what is saved never depends on the
-     * phone. NFC beside voice is two ways too (NFC, and voice offered as typing), as QR beside voice is. Making NFC built (M13b) only
-     * removed issues: NFC beside typing could not be saved before, so no stored chain becomes invalid.
+     * counts ([HandshakeMode.offered]): a way that is not built would run as its fallback, and it and that fallback would be the same way.
+     * Every way is built since M13c, so QR, NFC and voice are each a way of their own beside typing, whatever the phone can do: the rule is
+     * static, so what is saved never depends on the phone. Making a way built only removes issues (voice beside typing, or NFC beside voice
+     * and typing, could not be saved before), so no stored chain becomes invalid.
      */
     SAME_WAY_TWICE,
 }

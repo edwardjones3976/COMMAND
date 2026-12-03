@@ -45,6 +45,20 @@ sealed interface Challenge {
      */
     data class Nfc(val tryId: TryId, val triesLeft: Int, val mistaken: Boolean) : Challenge
 
+    /**
+     * The phrase to say aloud. [listening] says that the phone is listening now (the ring is quiet meanwhile), [heardNothing] that the last
+     * listen heard nothing (which is not a try), [mistaken] that the last thing heard was not the phrase, and [triesLeft] how many remain on
+     * this way. A try begins and ends with one listen, so no clock runs on it and there is no "slow".
+     */
+    data class Voice(
+        val tryId: TryId,
+        val phrase: String,
+        val triesLeft: Int,
+        val mistaken: Boolean,
+        val listening: Boolean = false,
+        val heardNothing: Boolean = false,
+    ) : Challenge
+
     /** The person says what they will do first: [firstAction] is what they are asked to stand behind. */
     data class TwoStep(val tryId: TryId, val firstAction: String) : Challenge
 

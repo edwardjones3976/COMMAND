@@ -49,6 +49,8 @@
     <string name="handshake_tags_button">Registered tags</string>
     <string name="handshake_mode_used_in_step">Used in step %1$d</string>
     <!-- %1$s is the name of the way the alarm asks for in its place. -->
+    <string name="handshake_voice_needs">Needs the microphone consent, the microphone allowed by Android, and a phone that can recognise speech by itself in its language (Android 13 or later). Nothing is downloaded and your voice never leaves the phone. Otherwise this step asks for a typed phrase.</string>
+    <string name="handshake_voice_consent_button">Microphone consent</string>
     <string name="handshake_planned_runs_as">This way is not built yet. For now the alarm asks for this instead: %1$s.</string>
 
     <plurals name="handshake_step_hold">

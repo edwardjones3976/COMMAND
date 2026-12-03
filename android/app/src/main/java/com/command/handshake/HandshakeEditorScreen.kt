@@ -90,10 +90,18 @@ class HandshakeEditorActions(
     val onUseStandard: () -> Unit,
     /** Opens the registered codes ([HandshakeMode.QR]) or tags ([HandshakeMode.NFC]), from a step that scans a code or touches a tag. */
     val onOpenCodes: (HandshakeMode) -> Unit = {},
+    /** Opens the consents, from a step that listens for a spoken phrase: the microphone consent is there. */
+    val onOpenConsents: () -> Unit = {},
 )
 
 @Composable
-fun HandshakeEditorRoute(profileId: String, onBack: () -> Unit, onOpenCodes: (HandshakeMode) -> Unit = {}, viewModel: HandshakeEditorViewModel = hiltViewModel()) {
+fun HandshakeEditorRoute(
+    profileId: String,
+    onBack: () -> Unit,
+    onOpenCodes: (HandshakeMode) -> Unit = {},
+    onOpenConsents: () -> Unit = {},
+    viewModel: HandshakeEditorViewModel = hiltViewModel(),
+) {
     LaunchedEffect(profileId) { viewModel.open(profileId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     HandshakeEditorScreen(
@@ -111,6 +119,7 @@ fun HandshakeEditorRoute(profileId: String, onBack: () -> Unit, onOpenCodes: (Ha
             onSave = viewModel::save,
             onUseStandard = viewModel::useStandard,
             onOpenCodes = onOpenCodes,
+            onOpenConsents = onOpenConsents,
         ),
     )
 }
@@ -491,6 +500,19 @@ private fun StepCard(index: Int, state: HandshakeEditorUiState.Editing, step: St
                     onClick = { actions.onOpenCodes(HandshakeMode.NFC) },
                     modifier = Modifier.heightIn(min = 48.dp).testTag(HandshakeTags.tags(index)),
                 ) { Text(stringResource(R.string.handshake_tags_button)) }
+            }
+            if (step.mode == HandshakeMode.VOICE) {
+                // What the ring needs to listen for the phrase, said once for every phone (the editor does not ask the recogniser), and the
+                // way to the consent. Nothing is registered: the phrase is on the screen.
+                Text(
+                    stringResource(R.string.handshake_voice_needs),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag(HandshakeTags.voiceNeeds(index)),
+                )
+                TextButton(
+                    onClick = actions.onOpenConsents,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag(HandshakeTags.voiceConsent(index)),
+                ) { Text(stringResource(R.string.handshake_voice_consent_button)) }
             }
             for (issue in here) IssueLine(issue)
         }

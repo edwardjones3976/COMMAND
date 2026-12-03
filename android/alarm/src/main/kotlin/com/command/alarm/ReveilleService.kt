@@ -114,6 +114,11 @@ class ReveilleService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var focus: AudioFocusRequest? = null
 
+    /** The ring whose sound is hushed while the phone listens for the voice handshake's phrase, if any. Main thread only. */
+    private var listeningFor: String? = null
+    private val listeningOver = Runnable { listeningFor?.let { resumeAfterRecognition(it) } }
+    private val mainHandler by lazy { android.os.Handler(mainLooper) }
+
     private class ActiveRing(val id: String, val code: Int, val title: String?) {
         var playback: Job? = null
         var speech: Job? = null
@@ -134,6 +139,7 @@ class ReveilleService : Service() {
 
     override fun onDestroy() {
         session.detach(this)
+        mainHandler.removeCallbacks(listeningOver)
         output.stop()
         speaker.stop()
         speaker.release()
@@ -284,6 +290,8 @@ class ReveilleService : Service() {
         previous?.speech?.cancel()
         // The displaced ring's line is stopped, in the player and in the engine, before the new ring's is asked for.
         if (previous != null) speaker.stop()
+        // A listen belongs to the ring it was asked on: a new ring sounds at once, whatever the old screen was doing.
+        endListening()
         val ring = ActiveRing(row.id, code, title)
         active = ring
         // This ring's notification, now with its title, becomes the foreground one. An earlier ring's, if there was one,
@@ -379,6 +387,43 @@ class ReveilleService : Service() {
         output.stop()
     }
 
+    /**
+     * The phone is about to listen for the voice handshake's phrase on the screen of [occurrenceId]: if that is the ring that sounds, its tone
+     * goes quiet, its vibration stops and a line still being spoken is stopped, so that the recogniser hears the person. Nothing is recorded,
+     * the ring's plan runs on, and Safety silence is untouched. The quiet is bounded: after [MAX_RECOGNITION_PAUSE_MS] the sound comes back
+     * whatever the screen does, so a listen that never reports back can never leave an alarm silent. Another ring's call changes nothing.
+     * Called on the main thread.
+     */
+    internal fun pauseForRecognition(occurrenceId: String) {
+        val ring = active ?: return
+        if (ring.id != occurrenceId) return
+        mainHandler.removeCallbacks(listeningOver)
+        if (listeningFor != occurrenceId) {
+            listeningFor = occurrenceId
+            ring.speech?.cancel()
+            speaker.stop()
+            output.hush(true)
+        }
+        mainHandler.postDelayed(listeningOver, MAX_RECOGNITION_PAUSE_MS)
+    }
+
+    /** The listen on the screen of [occurrenceId] is over (heard, nothing heard, or stopped): the sound comes back. Called on the main thread. */
+    internal fun resumeAfterRecognition(occurrenceId: String) {
+        if (listeningFor != occurrenceId) return
+        endListening()
+    }
+
+    private fun endListening() {
+        mainHandler.removeCallbacks(listeningOver)
+        if (listeningFor == null) return
+        listeningFor = null
+        output.hush(false)
+    }
+
+    /** Whether the sound is hushed for a listen now. For tests. */
+    @VisibleForTesting
+    internal val hushedFor: String? get() = listeningFor
+
     /** Ends every ring and every delivery that is being checked, whichever occurrence it is: the erase's first act. Called on the main thread. */
     internal fun endEverything() {
         for (id in (listOfNotNull(active?.id) + inFlight).distinct()) endRing(id)
@@ -396,6 +441,7 @@ class ReveilleService : Service() {
             speaker.stop()
             active = null
             output.stop()
+            endListening()
             volume.restoreSoonFor(occurrenceId)
             settle()
         } else if (occurrenceId in inFlight) {
@@ -411,6 +457,7 @@ class ReveilleService : Service() {
         active?.speech?.cancel()
         active = null
         output.stop()
+        endListening()
         speaker.stop()
         speaker.release()
         volume.restoreAnySoon()
@@ -464,6 +511,9 @@ class ReveilleService : Service() {
         const val FGS_TYPE = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
 
         const val MAX_RING_MS = 10 * 60_000L
+
+        /** The longest the sound is hushed for one listen of the voice handshake; the recogniser itself stops well before this. */
+        const val MAX_RECOGNITION_PAUSE_MS = 15_000L
         private const val TAG = "ReveilleService"
     }
 }

@@ -16,6 +16,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.command.accessibility.AccessibilityScreen
 import com.command.calendar.CalendarSourcesRoute
 import com.command.consents.ConsentCenterRoute
 import com.command.domain.dials.HandshakeMode
@@ -61,6 +62,7 @@ object Routes {
     const val PROFILES = "profiles"
     const val RULES = "activity_rules"
     const val REST_WINDOWS = "rest_windows"
+    const val ACCESSIBILITY = "accessibility"
 
     private const val REGISTER_TOKEN_BASE = "register-token"
 
@@ -237,8 +239,10 @@ private fun CommandNavHost(
                 onOpenCalendars = { navController.navigate(Routes.CALENDARS) },
                 onOpenProfiles = { navController.navigate(Routes.PROFILES) },
                 onOpenRestWindows = { navController.navigate(Routes.REST_WINDOWS) },
+                onOpenAccessibility = { navController.navigate(Routes.ACCESSIBILITY) },
             )
         }
+        composable(Routes.ACCESSIBILITY) { AccessibilityScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.CALENDARS) {
             CalendarSourcesRoute(onBack = { navController.popBackStack() })
         }
@@ -258,6 +262,7 @@ private fun CommandNavHost(
                 profileId = entry.arguments?.getString(Routes.ARG_ID).orEmpty(),
                 onBack = { navController.popBackStack() },
                 onOpenCodes = { mode -> navController.navigate(Routes.registerToken(mode)) },
+                onOpenConsents = { navController.navigate(Routes.CONSENTS) },
             )
         }
         composable(Routes.PROFILES) {

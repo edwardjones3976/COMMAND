@@ -22,5 +22,8 @@ object ConsentBoundaries {
         ConsentBoundary(ConsentKey.CAMERA_QR, ConsentOwner.APP),
         // Reading a touched tag's id during a ring or while registering a tag. Withdrawing it keeps the tag fingerprints, as with CAMERA_QR.
         ConsentBoundary(ConsentKey.NFC, ConsentOwner.APP),
+        // Listening for the spoken phrase during a ring, with the phone's own recogniser only (M13c). Nothing heard is kept. Withdrawing it
+        // also withdraws MIC_VOICE_NETWORK (ConsentCascade), which nothing asks for: recognition never leaves the phone.
+        ConsentBoundary(ConsentKey.MIC_VOICE, ConsentOwner.APP),
     )
 }

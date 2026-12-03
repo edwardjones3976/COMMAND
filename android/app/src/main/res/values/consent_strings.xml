@@ -41,4 +41,7 @@
     <string name="consent_nfc_title">Touch a tag</string>
     <string name="consent_nfc_allows">Read the id of a tag you touch to the phone, only while you register a tag or an alarm asks for one, and check it against your registered tags. Only a fingerprint of each id is kept.</string>
     <string name="consent_nfc_not">Never reads tags in the background, never reads what is written on a tag, and never pays or uses card features. Withdrawing it keeps your registered tags; delete them on the tags screen.</string>
+    <string name="consent_mic_voice_title">Microphone for the voice handshake</string>
+    <string name="consent_mic_voice_allows">Listening for the phrase an alarm asks you to say, only after you tap Speak, and checking it by the phone\'s own speech recognition. What it heard is compared with the phrase and forgotten. Turning this on also asks Android for the microphone.</string>
+    <string name="consent_mic_voice_not">Never listens in the background, never records or keeps audio, and never sends your voice anywhere: on a phone that cannot recognise speech by itself, the alarm asks you to type the phrase instead.</string>
 </resources>

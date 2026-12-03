@@ -21,6 +21,13 @@ interface RingOutput {
 
     /** Turns the tone down while a line is spoken over it, and back up afterwards. The vibration is not affected. */
     fun duck(ducked: Boolean)
+
+    /**
+     * Quiet while the microphone listens for the voice handshake's phrase, and back afterwards: the tone goes to silence and the vibration
+     * stops, so that the recogniser hears the person and not the alarm. It outlasts a stop and a start (a cycle's gap), so a cycle that
+     * begins while the phone listens begins quiet; only [hush] false brings the sound back. The service bounds how long it may last.
+     */
+    fun hush(hushed: Boolean)
 }
 
 /**
@@ -39,6 +46,11 @@ class AndroidRingOutput @Inject constructor(
 
     private var player: MediaPlayer? = null
     private var ducked = false
+    private var hushed = false
+    private val attributes: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
 
     /** When the first sound began, on the monotonic clock, if it is to rise; null when it plays at full. */
     private var risingFrom: Long? = null
@@ -53,7 +65,7 @@ class AndroidRingOutput @Inject constructor(
     private fun rampGain(): Float = risingFrom?.let { GradualStart.gainAt(clock.elapsedRealtimeMs() - it) } ?: 1f
 
     /** The gain the tone should have now. A spoken line turns it down to [DUCKED_LEVEL] and never further: what is still rising below that stays where it is. */
-    private fun level(): Float = minOf(rampGain(), if (ducked) DUCKED_LEVEL else 1f)
+    private fun level(): Float = if (hushed) 0f else minOf(rampGain(), if (ducked) DUCKED_LEVEL else 1f)
 
     @Synchronized
     private fun rise() {
@@ -77,10 +89,6 @@ class AndroidRingOutput @Inject constructor(
             firstStart = false
             if (preferences.gradualStart) risingFrom = clock.elapsedRealtimeMs()
         }
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
         player = runCatching {
             MediaPlayer.create(context, R.raw.reveille_tone, attributes, android.media.AudioManager.AUDIO_SESSION_ID_GENERATE)
                 ?.apply {
@@ -91,7 +99,7 @@ class AndroidRingOutput @Inject constructor(
                 }
         }.getOrNull()
         if (rampGain() < 1f) main.postDelayed(rise, RISE_STEP_MS)
-        runCatching { vibrate(attributes) }
+        if (!hushed) runCatching { vibrate(attributes) }
     }
 
     @Suppress("DEPRECATION")
@@ -110,6 +118,19 @@ class AndroidRingOutput @Inject constructor(
         this.ducked = ducked
         val level = level()
         player?.let { runCatching { it.setVolume(level, level) } }
+    }
+
+    @Synchronized
+    override fun hush(hushed: Boolean) {
+        if (this.hushed == hushed) return
+        this.hushed = hushed
+        val level = level()
+        player?.let { runCatching { it.setVolume(level, level) } }
+        if (hushed) {
+            runCatching { vibrator?.cancel() }
+        } else if (player != null) {
+            runCatching { vibrate(attributes) }
+        }
     }
 
     @Synchronized

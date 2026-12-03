@@ -71,14 +71,11 @@ class ChainRunnerTest {
     // --- which modes there are -----------------------------------------------------------------------------------
 
     @Test
-    fun `hold, the sequence, typing, two-step, QR and NFC are built, voice is not, and QR, NFC and voice are not yet checked on a phone`() {
-        assertEquals(setOf(HOLD, CONFIRM_SEQUENCE, TYPING, TWO_STEP, QR, NFC), HandshakeMode.values().filter { it.built }.toSet())
-        assertEquals("QR and NFC need something of the phone", setOf(QR, NFC), HandshakeMode.values().filter { it.needsDevice }.toSet())
+    fun `every mode is built, QR, NFC and voice need the phone, and they are not yet checked on a phone`() {
+        assertEquals(HandshakeMode.values().toSet(), HandshakeMode.values().filter { it.built }.toSet())
+        assertEquals("QR, NFC and voice need something of the phone", setOf(QR, NFC, VOICE), HandshakeMode.values().filter { it.needsDevice }.toSet())
         assertEquals(setOf(QR, NFC, VOICE), HandshakeMode.values().filter { it.planned }.toSet())
-        for (mode in HandshakeMode.values()) assertTrue("$mode must lead to a mode that is built", mode.offered.built)
-        assertFalse(VOICE.built)
-        assertEquals(TYPING, VOICE.offered)
-        for (built in listOf(HOLD, CONFIRM_SEQUENCE, TYPING, TWO_STEP, QR, NFC)) assertEquals(built, built.offered)
+        for (mode in HandshakeMode.values()) assertEquals("$mode is offered as itself", mode, mode.offered)
     }
 
     @Test
@@ -92,7 +89,7 @@ class ChainRunnerTest {
             assertEquals("$mode with nothing ready", !mode.needsDevice, HandshakeCapability.NONE.canRun(mode))
             assertTrue("$mode with everything ready", HandshakeCapability.ALL.canRun(mode))
         }
-        assertEquals(HandshakeCapability(setOf(QR, NFC)), HandshakeCapability.ALL)
+        assertEquals(HandshakeCapability(setOf(QR, NFC, VOICE)), HandshakeCapability.ALL)
         assertEquals(HandshakeCapability(emptySet()), HandshakeCapability.NONE)
     }
 
@@ -270,8 +267,8 @@ class ChainRunnerTest {
 
     @Test
     fun `a mode that is not built yet, or one the phone cannot do now, is replaced when the chain starts, and the row says so`() {
-        // Voice is not built, whatever the phone can do; QR and NFC are built, and are replaced only when the phone cannot do them.
-        for ((planned, capability) in listOf(QR to HandshakeCapability.NONE, VOICE to HandshakeCapability.ALL, VOICE to HandshakeCapability.NONE, NFC to HandshakeCapability.NONE)) {
+        // QR, NFC and voice are built, and are replaced only when the phone cannot do them.
+        for ((planned, capability) in listOf(QR to HandshakeCapability.NONE, VOICE to HandshakeCapability.NONE, VOICE to HandshakeCapability(setOf(QR, NFC)), NFC to HandshakeCapability.NONE)) {
             val run = Run(spec(ChainOp.OR, planned), capability)
             assertEquals(listOf(row(0, planned, 0, FALLBACK)), run.start.attempts)
             assertEquals(TYPING, run.state.step!!.mode)
@@ -446,21 +443,6 @@ class ChainRunnerTest {
     }
 
     @Test
-    fun `the notes of voice, which is not built, are still ignored by a restore`() {
-        for (unbuilt in listOf(VOICE)) {
-            val chain = spec(ChainOp.OR, unbuilt, HOLD)
-            for (capability in listOf(HandshakeCapability.ALL, HandshakeCapability.NONE)) {
-                val started = ChainRunner.start(chain, capability)
-                assertEquals(listOf(row(0, unbuilt, 0, FALLBACK)), started.attempts)
-                val restored = ChainRunner.restore(chain, started.attempts, capability)
-                assertTrue(restored.attempts.isEmpty())
-                assertEquals("$unbuilt runs as typing on its first way", started.state, restored.state)
-                assertEquals(0, restored.state.steps[0].way)
-            }
-        }
-    }
-
-    @Test
     fun `reconcile applies the capability to every open step in order, and changes nothing when the phone can do them`() {
         val chain = spec(ChainOp.AND, QR, HOLD, TYPING)
         val live = Run(chain, HandshakeCapability.ALL)
@@ -558,6 +540,81 @@ class ChainRunnerTest {
 
         val back = ChainRunner.reconcile(lost.state, HandshakeCapability.ALL)
         assertSame("a phone that gains NFC again does not take the step back", lost.state, back.state)
+        assertTrue(back.attempts.isEmpty())
+    }
+
+    // --- voice, built in M13c -------------------------------------------------------------------------------------
+
+    @Test
+    fun voiceWithoutCapabilityStartsTypingWithOneFallback() {
+        val chain = spec(ChainOp.OR, VOICE, HOLD)
+        for (capability in listOf(HandshakeCapability.NONE, HandshakeCapability(setOf(QR, NFC)))) {
+            val start = ChainRunner.start(chain, capability)
+            assertEquals("$capability", listOf(row(0, VOICE, 0, FALLBACK)), start.attempts)
+            assertEquals(TYPING, start.state.shown)
+            assertEquals(3, start.state.triesLeft)
+        }
+    }
+
+    @Test
+    fun voiceWithCapabilityStartsAsVoice() {
+        val chain = spec(ChainOp.OR, VOICE, HOLD)
+        for (capability in listOf(HandshakeCapability.ALL, HandshakeCapability(setOf(VOICE)))) {
+            val start = ChainRunner.start(chain, capability)
+            assertTrue("$capability", start.attempts.isEmpty())
+            assertEquals(VOICE, start.state.shown)
+            assertEquals(TryId(0, 1, 0), start.state.tryOnScreen)
+        }
+    }
+
+    @Test
+    fun voiceTriesUsedUpFallToTypingWithAFreshAllowance() {
+        val run = Run(spec(ChainOp.OR, VOICE, HOLD, retries = 3), HandshakeCapability.ALL).fail(3)
+        assertEquals(row(0, VOICE, 3, FALLBACK), run.rows.last())
+        assertEquals(TYPING, run.state.shown)
+        assertEquals(3, run.state.triesLeft)
+        assertEquals(run.state, restore(run.spec, run.rows))
+    }
+
+    @Test
+    fun voiceUnavailableReplacesOpenStepNotATry() {
+        val run = Run(spec(ChainOp.OR, VOICE, HOLD, retries = 3), HandshakeCapability.ALL).fail()
+        run.unavailable(0)
+        assertEquals(listOf(row(0, VOICE, 1, FAILED), row(0, VOICE, 1, FALLBACK)), run.rows)
+        assertEquals(TYPING, run.state.shown)
+        assertEquals("a fresh allowance for the new way, and the note used none", 3, run.state.triesLeft)
+        assertEquals(run.state, restore(run.spec, run.rows))
+        val before = run.state
+        run.unavailable(0)
+        assertSame("a second report about a step that is typing already changes nothing", before, run.state)
+    }
+
+    @Test
+    fun restorePreM13cVoiceFallbackStaysTyping() {
+        // Before M13c, voice was not built: a ring that began then wrote a try-0 FALLBACK note for its voice step and asked for typing. After
+        // the upgrade that note fits the rule for an unavailable (open step, voice on screen, needs the phone, try 0), so the step stays
+        // typing on any phone, and the typing tries made before the upgrade are replayed on it.
+        val chain = spec(ChainOp.OR, VOICE, HOLD)
+        val written = listOf(row(0, VOICE, 0, FALLBACK), row(0, TYPING, 1, FAILED))
+        for (capability in listOf(HandshakeCapability.ALL, HandshakeCapability.NONE)) {
+            val restored = ChainRunner.restore(chain, written, capability)
+            assertTrue("$capability: nothing more to write", restored.attempts.isEmpty())
+            assertEquals(TYPING, restored.state.shown)
+            assertEquals(1, restored.state.step!!.attempts)
+            assertEquals(2, restored.state.triesLeft)
+        }
+        val noted = ChainRunner.restore(chain, written.take(1), HandshakeCapability.ALL).state
+        assertEquals("the same as a ring that began without voice", ChainRunner.start(chain, HandshakeCapability.NONE).state, noted)
+    }
+
+    @Test
+    fun reconcileNeverRestoresVoiceAfterFallback() {
+        val run = Run(spec(ChainOp.AND, VOICE, HOLD), HandshakeCapability.ALL)
+        val lost = ChainRunner.reconcile(run.state, HandshakeCapability(setOf(QR, NFC)))
+        assertEquals(listOf(row(0, VOICE, 0, FALLBACK)), lost.attempts)
+        assertEquals(TYPING, lost.state.steps[0].mode)
+        val back = ChainRunner.reconcile(lost.state, HandshakeCapability.ALL)
+        assertSame("a phone that can listen again does not take the step back", lost.state, back.state)
         assertTrue(back.attempts.isEmpty())
     }
 
@@ -937,6 +994,8 @@ class ChainRunnerTest {
             spec(ChainOp.SEQUENCE, CONFIRM_SEQUENCE, TYPING, retries = 1),
             spec(ChainOp.OR, QR, VOICE, retries = 2),
             spec(ChainOp.OR, NFC, QR, retries = 2),
+            spec(ChainOp.SEQUENCE, VOICE, NFC, retries = 2),
+            spec(ChainOp.OR, VOICE, TYPING, retries = 3),
             spec(ChainOp.AND, HOLD, NFC, retries = 2),
             spec(ChainOp.AND, VOICE, TWO_STEP),
             spec(ChainOp.SEQUENCE, TWO_STEP, HOLD, retries = 4),

@@ -16,7 +16,7 @@ import javax.inject.Singleton
  * of the next ring. With no service running there is nothing to end, and nothing is started.
  */
 @Singleton
-open class RingSession @Inject constructor() {
+open class RingSession @Inject constructor() : RecognitionPause {
     private val main = Handler(Looper.getMainLooper())
 
     @Volatile private var service: ReveilleService? = null
@@ -53,6 +53,14 @@ open class RingSession @Inject constructor() {
         runCatching { onRingStarting?.invoke() }.onFailure { Log.w(TAG, "a preview could not be stopped, and the ring carries on", it) }
     }
 
+    override fun pauseForRecognition(occurrenceId: String) {
+        main.post { service?.pauseForRecognition(occurrenceId) }
+    }
+
+    override fun resumeAfterRecognition(occurrenceId: String) {
+        main.post { service?.resumeAfterRecognition(occurrenceId) }
+    }
+
     /** Ends the sound for [occurrenceId] if that is what is ringing. Safe from any thread. */
     fun end(occurrenceId: String) {
         main.post { service?.endRing(occurrenceId) }
@@ -68,6 +76,23 @@ open class RingSession @Inject constructor() {
 }
 
 private const val TAG = "RingSession"
+
+/** Quiets a ring while the phone listens for the voice handshake's phrase, and brings it back: [RingSession] for the ring screen. */
+interface RecognitionPause {
+    /** The screen of [occurrenceId] is about to listen. Safe from any thread; the service bounds how long the quiet lasts. */
+    fun pauseForRecognition(occurrenceId: String)
+
+    /** The listen on the screen of [occurrenceId] is over. Safe from any thread; a call for a ring that is not hushed does nothing. */
+    fun resumeAfterRecognition(occurrenceId: String)
+
+    companion object {
+        /** Nothing to quiet: for a screen tested without a ring. */
+        val NONE: RecognitionPause = object : RecognitionPause {
+            override fun pauseForRecognition(occurrenceId: String) = Unit
+            override fun resumeAfterRecognition(occurrenceId: String) = Unit
+        }
+    }
+}
 
 /** Ends a ring after a state change: the sound (through the service) and the notifications the ring left behind. */
 class AndroidRingController @Inject constructor(

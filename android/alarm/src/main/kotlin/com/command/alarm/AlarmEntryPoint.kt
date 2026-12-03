@@ -86,6 +86,17 @@ abstract class AlarmBindings {
 }
 
 /**
+ * The ring screen's way to quiet the ring while the phone listens for the voice handshake's phrase: the live [RingSession]. In a module of
+ * its own, so that it is the real one in tests too (the tests replace [AlarmBindings], and a ring they start runs the real service), and a
+ * test of the screen alone can put a fake in its place.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RecognitionPauseModule {
+    @Binds abstract fun recognitionPause(impl: RingSession): RecognitionPause
+}
+
+/**
  * The phone's own voice for the ring. Nothing is started until a ring begins: the service starts the engine alongside the ring and lets
  * it go when the ring is over. The player is given the audio manager so that a line meant for a headset only can be pinned to one.
  */

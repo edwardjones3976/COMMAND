@@ -14,7 +14,8 @@ import java.io.File
 
 /**
  * The template half of the data boundary: what the template path may read, and what can never be in the part of a line that a voice other than
- * the phone's own could one day be given. (M14 adds the Gemini half.)
+ * the phone's own could one day be given. (M14 adds the Gemini half.) And the voice handshake's driver (M13c): it listens only with the phone's
+ * own recogniser and keeps nothing it hears.
  */
 class DataBoundaryTest {
 
@@ -49,5 +50,38 @@ class DataBoundaryTest {
         val line = CoachingEngine.compose(Personality.CUSTOM, CoachingPhase.CHECK_IN, Dials(3, 1, 3, 3, 3, 3, 3), CoachingContext(), 0, "s", TemplateOverrides(all))
         assertEquals("My private note. Status?", line.text)
         assertTrue(line.segments.all { it.carriesUserText })
+    }
+
+    @Test
+    fun `the voice handshake driver listens on the phone only, never downloads a model, and keeps or logs nothing it hears`() {
+        val app = File("../app/src/main/java/com/command")
+        assertTrue(app.isDirectory)
+        // Every file of the ring and the handshake screens: the driver lives there, and nothing else there may reach a recogniser another way.
+        val handshake = listOf("reveille", "handshake").flatMap { dir -> File(app, dir).walkTopDown().filter { it.extension == "kt" }.toList() }
+        val listener = File(app, "reveille/VoiceListener.kt").readText()
+        val status = File(app, "handshake/VoiceStatus.kt").readText()
+        assertTrue("the driver makes the on-device recogniser", "createOnDeviceSpeechRecognizer" in listener)
+        assertTrue("the capability asks the on-device recogniser", "createOnDeviceSpeechRecognizer" in status && "checkRecognitionSupport" in status)
+        for (file in handshake) {
+            val text = file.readLines().filterNot { it.trimStart().startsWith("*") || it.trimStart().startsWith("//") }.joinToString("\n")
+            assertFalse("${file.name}: a recogniser that may use the network", Regex("""SpeechRecognizer\.createSpeechRecognizer\(""").containsMatchIn(text))
+            assertFalse("${file.name}: a model download", "triggerModelDownload" in text)
+            assertFalse("${file.name}: online recognition preferred", Regex("""EXTRA_PREFER_OFFLINE\s*,\s*false""").containsMatchIn(text))
+            assertFalse("${file.name}: the network consent asked for", "MIC_VOICE_NETWORK" in text)
+        }
+        // What was heard goes from the recogniser's result to the check, and nowhere else: no log, no file, no saved state in the driver.
+        for (text in listOf(listener, status)) {
+            assertFalse(Regex("""\bLog\.[a-z]\(""").containsMatchIn(text))
+            assertFalse("println" in text)
+            assertFalse("FileOutputStream" in text || "writeText" in text)
+            assertFalse("rememberSaveable" in text)
+        }
+        assertTrue("several guesses, on the phone", "EXTRA_PREFER_OFFLINE, true" in status)
+    }
+
+    @Test
+    fun `the spoken-phrase check is pure and imports nothing`() {
+        val text = File("src/main/kotlin/com/command/domain/handshake/SpokenPhrase.kt").readText()
+        assertFalse(text.lines().any { it.startsWith("import ") })
     }
 }

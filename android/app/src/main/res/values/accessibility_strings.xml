@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The accessibility page (M13c): what a person can do on a ringing alarm when the usual way is not one they can use. -->
+    <string name="accessibility_title">Accessibility</string>
+    <string name="accessibility_back">Back</string>
+    <string name="accessibility_intro">Every alarm can be answered without holding, typing, scanning, touching a tag or speaking. These are the other ways, and where they are.</string>
+    <string name="accessibility_silence_title">Safety silence, always one tap</string>
+    <string name="accessibility_silence_body">The Safety silence button is at the bottom of a ringing alarm, always in view and never behind a challenge. It stops the alarm at once and asks nothing. Back opens the same silence, and also putting the alarm off or skipping it.</string>
+    <string name="accessibility_hold_title">If you cannot hold a finger down</string>
+    <string name="accessibility_hold_body">Under the hold button is \"I cannot hold: confirm instead\": three deliberate taps in place of the press. It is there from the start when TalkBack or a keyboard is on, and Switch Access and Voice Access reach it through the hold button itself. It is recorded as the accessible way, never as a failure.</string>
+    <string name="accessibility_typing_title">Typing and the numbers</string>
+    <string name="accessibility_typing_body">Typing ignores capital letters and extra spaces, and the keyboard\'s own autocorrect is off. If the tries on typing run out, the alarm asks for the four numbers instead, and the other way round.</string>
+    <string name="accessibility_device_title">Scanning a code or touching a tag</string>
+    <string name="accessibility_device_body">Under the camera is \"Cannot scan? Type a phrase instead\", and under a tag step \"Cannot touch a tag? Type a phrase instead\". Either turns the step into typing at once and does not use a try. A phone that cannot scan or read a tag right now asks for typing on its own.</string>
+    <string name="accessibility_voice_title">Saying a phrase</string>
+    <string name="accessibility_voice_body">Tap Speak and say the phrase; the alarm goes quiet while the phone listens. Hearing nothing does not use a try. \"Cannot speak? Type a phrase instead\" turns the step into typing at once, and a phone that cannot recognise speech by itself asks for typing on its own.</string>
+    <string name="accessibility_words_title">Seeing what the alarm says</string>
+    <string name="accessibility_words_body">When the alarm\'s line could not be spoken, it is shown in large type instead. A wrong try, the tries left and what to do next are announced by TalkBack as they change.</string>
+    <string name="accessibility_choose_title">Choosing the way</string>
+    <string name="accessibility_choose_body">In Settings, Handshakes, you choose which ways an alarm asks for, and whether any one of them is enough. A chain where one way is enough also offers the others on the alarm, under \"Or try another way\".</string>
+</resources>
