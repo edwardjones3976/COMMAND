@@ -10,8 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.command.alarm.AlarmContract
 import com.command.reveille.ReveilleActions
 import com.command.reveille.ReveilleContent
@@ -42,8 +42,8 @@ class ReveilleActivity : ComponentActivity() {
 
         setContent {
             CommandTheme {
-                val state by viewModel.state.collectAsState()
-                val friction by viewModel.friction.collectAsState()
+                val state by viewModel.state.collectAsStateWithLifecycle()
+                val friction by viewModel.friction.collectAsStateWithLifecycle()
                 ReveilleContent(
                     state = state,
                     friction = friction,

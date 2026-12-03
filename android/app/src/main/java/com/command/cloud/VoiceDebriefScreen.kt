@@ -52,7 +52,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +69,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.command.R
 import com.command.ui.CommandIcons
 import kotlinx.coroutines.launch
@@ -99,7 +99,7 @@ fun VoiceDebriefScreen(
     val transcriptionFailedMessage = stringResource(R.string.studio_transcription_failed)
     val copiedToastMessage = stringResource(R.string.transcribe_copied_toast)
     val scope = rememberCoroutineScope()
-    val recordingState by recorder.state.collectAsState()
+    val recordingState by recorder.state.collectAsStateWithLifecycle()
     var transcriptionState by remember { mutableStateOf<TranscriptionState>(TranscriptionState.Idle) }
 
     var hasPermission by rememberSaveable {
