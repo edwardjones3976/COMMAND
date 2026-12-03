@@ -174,7 +174,7 @@ fun VoiceDebriefScreen(
                 title = { Text(stringResource(R.string.transcribe_title)) },
                 navigationIcon = {
                     IconButton(onClick = { requestExit() }, modifier = Modifier.testTag(VoiceDebriefTags.BACK)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.transcribe_back))
                     }
                 },
             )

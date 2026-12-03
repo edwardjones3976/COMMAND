@@ -99,7 +99,6 @@ fun TMinusWarningBanner(
 
                 IconButton(
                     onClick = { onDismiss(warning.occurrenceId) },
-                    modifier = Modifier.size(28.dp),
                 ) {
                     Icon(
                         Icons.Filled.Close,
