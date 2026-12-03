@@ -215,6 +215,62 @@ class ReveilleActivityNfcTest {
     }
 
     @Test
+    fun consentWithdrawnWhilePausedNotStoppedDropsToTypingOnResume() {
+        // Split screen or a window over the ring: the screen is paused but stays started, so only a check at resume can see the change.
+        val o = ringing()
+        val controller = open(o)
+        waitFor { seenTag(ReveilleTags.NFC_AREA) }
+        settled(controller)
+
+        controller.pause()
+        runBlocking { consents.revoke(ConsentKey.NFC) }
+        controller.resume()
+        waitFor { seenTag(ReveilleTags.TYPING_FIELD) }
+        settled(controller)
+
+        assertEquals(listOf(HandshakeMode.NFC to ChallengeOutcome.FALLBACK), rows(o))
+        assertFalse("the reader is let go with the tag's challenge", shadow().isInReaderMode)
+        controller.pause()
+        controller.resume()
+        settled(controller)
+        assertEquals("and said once", 1, rows(o).size)
+    }
+
+    @Test
+    fun lastTagDeletedWhilePausedNotStoppedDropsToTypingOnResume() {
+        val o = ringing()
+        val controller = open(o)
+        waitFor { seenTag(ReveilleTags.NFC_AREA) }
+        settled(controller)
+
+        controller.pause()
+        runBlocking { db.handshakeTokens().forMode(HandshakeMode.NFC).forEach { tokens.delete(it.id) } }
+        controller.resume()
+        waitFor { seenTag(ReveilleTags.TYPING_FIELD) }
+        settled(controller)
+
+        assertEquals(listOf(HandshakeMode.NFC to ChallengeOutcome.FALLBACK), rows(o))
+        assertFalse(shadow().isInReaderMode)
+    }
+
+    @Test
+    fun secureNfcLockedWhilePausedNotStoppedDropsToTypingOnResume() {
+        val o = ringing()
+        val controller = open(o)
+        waitFor { seenTag(ReveilleTags.NFC_AREA) }
+        settled(controller)
+
+        controller.pause()
+        fakeNfc.now = NfcAvailability.SECURE_LOCKED
+        controller.resume()
+        waitFor { seenTag(ReveilleTags.TYPING_FIELD) }
+        settled(controller)
+
+        assertEquals(listOf(HandshakeMode.NFC to ChallengeOutcome.FALLBACK), rows(o))
+        assertFalse(shadow().isInReaderMode)
+    }
+
+    @Test
     fun readerModeLeavesAlarmVolumeAlone() {
         val audio = app.getSystemService(AudioManager::class.java)
         audio.setStreamVolume(AudioManager.STREAM_ALARM, 6, 0)
