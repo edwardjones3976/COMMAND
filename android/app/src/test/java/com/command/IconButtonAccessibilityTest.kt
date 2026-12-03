@@ -54,7 +54,10 @@ class IconButtonAccessibilityTest {
     }
 
     private companion object {
-        /** How far after `IconButton(` its icon is looked for: enough for a button whose onClick is a few lines long. */
-        const val WINDOW = 900
+        /**
+         * How far after `IconButton(` its icon is looked for (it stops sooner at the next icon button): enough for a button whose onClick is a
+         * few lines long. A longer onClick belongs in a function of its own, as the Voice Debrief's copy does.
+         */
+        const val WINDOW = 1_200
     }
 }

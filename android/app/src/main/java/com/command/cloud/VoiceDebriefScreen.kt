@@ -454,15 +454,7 @@ fun VoiceDebriefScreen(
                                         color = MaterialTheme.colorScheme.primary,
                                     )
                                     IconButton(
-                                        onClick = {
-                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            val clip = ClipData.newPlainText("Command Notes", debriefClipText(notes.executiveSummary, notes.actionDirectives))
-                                            clipboard.setPrimaryClip(clip)
-                                            // Android 13 and later confirm a copy themselves; a toast as well would say it twice.
-                                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                                Toast.makeText(context, copiedToastMessage, Toast.LENGTH_SHORT).show()
-                                            }
-                                        },
+                                        onClick = { copyNotes(context, debriefClipText(notes.executiveSummary, notes.actionDirectives), copiedToastMessage) },
                                         modifier = Modifier.testTag(VoiceDebriefTags.COPY_BUTTON),
                                     ) {
                                         Icon(CommandIcons.ContentCopy, contentDescription = stringResource(R.string.transcribe_copy_action))
@@ -555,6 +547,15 @@ fun VoiceDebriefScreen(
                 }
             }
         }
+    }
+}
+
+/** Puts [text] on the clipboard. Android 13 and later confirm a copy themselves; a toast as well would say it twice, so it is only shown before. */
+private fun copyNotes(context: Context, text: String, copiedToastMessage: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("Command Notes", text))
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        Toast.makeText(context, copiedToastMessage, Toast.LENGTH_SHORT).show()
     }
 }
 
