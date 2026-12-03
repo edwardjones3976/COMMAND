@@ -10,7 +10,7 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header>
-    <p class="muted">Project COMMAND · public repository · updated 2026-12-03 with the voice handshake and the accessibility page (M13c, amendment 42)</p>
+    <p class="muted">Project COMMAND · public repository · updated 2026-12-03 with the voice handshake and the accessibility page (M13c, amendment 43)</p>
     <h1 id="main">Status</h1>
   </header>
   <main>
@@ -35,7 +35,7 @@
     <p>On 2026-11-06 the owner cut the optional work to finish the core alarm loop (amendment 35). On 2026-11-07 the owner said: "Once everything concludes, add these back to the maximum capabilities." The release receipt was the last essential, so all of this now returns, each milestone reading its interfaces from the code first (amendment 39):</p>
     <ul>
       <li>The QR handshake: built, not yet checked on a phone (M13a). The NFC handshake is built but not yet checked on a phone; it stays "planned" until DC2 (M13b). The voice handshake is built on the same terms (M13c): it listens only with the phone's own on-device recogniser, on Android 13 or later, and is "planned" until DC2. All seven handshakes are now built; four are verified until the owner's sign-off brings P1's seven.</li>
-      <li>What the voice handshake does not do yet (amendment 42): a phone without an on-device speech model for its language asks for a typed phrase, and the app never downloads one; below Android 13 a voice step is always typing; the alarm goes quiet for up to 15 seconds while it listens; and how well it hears in a noisy room or with an accent is unmeasured. "Cannot speak? Type a phrase instead" is always on screen and is never a try. Settings now has a short Accessibility page on the alternatives the ring offers.</li>
+      <li>What the voice handshake does not do yet (amendment 43): a phone without an on-device speech model for its language asks for a typed phrase, and the app never downloads one; below Android 13 a voice step is always typing; the alarm goes quiet for up to 15 seconds while it listens; and how well it hears in a noisy room or with an accent is unmeasured. "Cannot speak? Type a phrase instead" is always on screen and is never a try. Settings now has a short Accessibility page on the alternatives the ring offers.</li>
       <li>What the NFC handshake does not do yet (amendment 41): with Secure NFC on and the phone locked, a tag step asks for a typed phrase instead, and a swipe-only lock counts as locked; a step that fell to typing stays typing for that ring; tags that change their id every time (phones, many bank cards, passports) and tags with no id cannot be registered; a tag is kept as an unkeyed fingerprint, so a short id could be worked out from an export and a tag can be cloned, which is why a tag proves you got up and is not a password; while a tag step or the tags screen is shown, tap-to-pay pauses; the Android 15 reader setting is not checked; and the phone's own tag beep is left as the phone sets it. "Cannot touch a tag? Type a phrase instead" is always on screen and is never a try.</li>
       <li>Gemini directive text and Studio voices (M14a, M14b); today speech is the phone's own engine, so the ten packs differ by pitch, rate and installed voice.</li>
       <li>Opt-in cloud sync (M15a-1, M15a-2, M15b) and P2's launchers and suggested first actions (M16).</li>
