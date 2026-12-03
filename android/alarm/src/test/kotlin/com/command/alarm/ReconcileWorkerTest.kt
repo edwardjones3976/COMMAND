@@ -13,14 +13,17 @@ import com.command.data.ReconcileTrigger
 import com.command.data.SaveResult
 import com.command.data.ScheduleDraft
 import com.command.data.db.CommandDb
+import com.command.data.db.OccurrenceRow
 import com.command.domain.dials.Flexibility
 import com.command.domain.model.SettingKeys
+import com.command.domain.occurrence.ArmMode
 import com.command.domain.occurrence.EventType
 import com.command.domain.occurrence.MissReason
 import com.command.domain.occurrence.OccurrenceState
 import com.command.testing.FakeAlarmScheduler
 import com.command.testing.FakeClock
 import com.command.testing.android.FakeAlarmModule
+import com.command.testing.android.testMission
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -39,6 +42,7 @@ import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.UUID
 import javax.inject.Inject
 
 @HiltAndroidTest
@@ -174,5 +178,68 @@ class ReconcileWorkerTest {
         assertNull(runBlocking { missions.observePause().first() })
         assertEquals(1, events(EventType.UNPAUSED).size)
         assertTrue("the run says why it ran", events(EventType.BOOT_RECONCILE).any { it.payloadJson.contains("PAUSE_ENDED") })
+    }
+
+    /** A missed alarm of a mission long past, due [daysAgo] days before the fake clock's "now", written straight into the table. */
+    private fun oldMissed(daysAgo: Long): OccurrenceRow = runBlocking {
+        val at = FakeAlarmModule.T0 - daysAgo * DAY_MS
+        val mission = testMission().copy(startAtUtc = at, enabled = false)
+        db.missions().insert(mission)
+        val row = OccurrenceRow(
+            id = UUID.randomUUID().toString(), missionId = mission.id, scheduledAtUtc = at, zoneId = "UTC", state = OccurrenceState.MISSED,
+            stateVersion = 1, requestCode = 900_000 + daysAgo.toInt(), armMode = ArmMode.NONE, ringMode = null, sessionJson = "{}",
+            parentOccurrenceId = null, skipReason = null, missReason = MissReason.DOWNTIME,
+        )
+        db.occurrences().insert(row)
+        row
+    }
+
+    @Test
+    fun `the periodic run prunes history older than a year, at most once a day, and no other run does`() {
+        val old = oldMissed(daysAgo = 400)
+        val recent = oldMissed(daysAgo = 300)
+
+        assertEquals(ListenableWorker.Result.success(), runBlocking { worker("BOOT").doWork() })
+        assertNotNull("a boot is no time for it", runBlocking { db.occurrences().get(old.id) })
+
+        assertEquals(ListenableWorker.Result.success(), runBlocking { worker("PERIODIC").doWork() })
+        assertNull("over a year old and over: gone", runBlocking { db.occurrences().get(old.id) })
+        assertNotNull("inside the year: kept", runBlocking { db.occurrences().get(recent.id) })
+
+        val another = oldMissed(daysAgo = 500)
+        runBlocking { worker("PERIODIC").doWork() }
+        assertNotNull("not again on the same day", runBlocking { db.occurrences().get(another.id) })
+        clock.advance(DAY_MS)
+        runBlocking { worker("PERIODIC").doWork() }
+        assertNull(runBlocking { db.occurrences().get(another.id) })
+    }
+
+    @Test
+    fun `pruning that fails does not fail the reconcile, and leaves the alarms and the history as they were`() {
+        saveStandup()
+        scheduler.armed.clear() // a reboot took the alarm
+        val old = oldMissed(daysAgo = 400)
+        db.openHelper.writableDatabase.execSQL("DROP TABLE challenges") // only the pruning touches it on this run
+
+        val result = runBlocking { worker("PERIODIC").doWork() }
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertTrue("the alarm is back", scheduler.armed.keys.any { it.startsWith("command://occurrence/") })
+        assertNotNull("the failed batch was rolled back whole", runBlocking { db.occurrences().get(old.id) })
+        assertNull("and is tried again on the next run", runBlocking { db.settings().get(SettingKeys.HISTORY_PRUNED_AT) })
+    }
+
+    @Test
+    fun `nothing is pruned once an erase has begun`() {
+        val old = oldMissed(daysAgo = 400)
+        latch.seal()
+
+        runBlocking { AlarmEntryPoint.from(context).arming().run(ReconcileTrigger.PERIODIC) }
+
+        assertNotNull(runBlocking { db.occurrences().get(old.id) })
+    }
+
+    private companion object {
+        const val DAY_MS = 24 * 3_600_000L
     }
 }

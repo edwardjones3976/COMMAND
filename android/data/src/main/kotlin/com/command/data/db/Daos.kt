@@ -467,6 +467,69 @@ interface MaintenanceDao {
 
     @Query("UPDATE calendar_sources SET selected = 0")
     suspend fun deselectCalendars(): Int
+
+    // History kept for a year (amendment 46). Only HistoryPruner calls these, each batch inside one transaction.
+
+    /**
+     * Up to [limit] occurrences, oldest first, that are in one of [states] and were due before [beforeUtc], other than [keepId] (the occurrence
+     * the alarm volume record names, if any). One that is the parent of a delayed occurrence is left while that child is not itself going in the
+     * same way, so that no row is ever left pointing at a parent that is gone. [childStates] is the same list as [states]: it is passed twice
+     * so that each list is bound once.
+     */
+    @Query(
+        """SELECT o.id FROM occurrences o
+           WHERE o.state IN (:states) AND o.scheduled_at_utc < :beforeUtc AND (:keepId IS NULL OR o.id != :keepId)
+           AND NOT EXISTS (SELECT 1 FROM occurrences c WHERE c.parent_occurrence_id = o.id
+               AND (c.state NOT IN (:childStates) OR c.scheduled_at_utc >= :beforeUtc))
+           ORDER BY o.scheduled_at_utc LIMIT :limit""",
+    )
+    suspend fun prunableOccurrenceIds(states: List<OccurrenceState>, childStates: List<OccurrenceState>, beforeUtc: Long, keepId: String?, limit: Int): List<String>
+
+    /** The audit rows of [ids]. The events table has no foreign key to occurrences, so nothing else removes them. */
+    @Query("DELETE FROM events WHERE occurrence_id IN (:ids)")
+    suspend fun deleteEventsOf(ids: List<String>): Int
+
+    // The next three would go with their occurrence by the foreign key's cascade anyway; they are removed by name so that this never depends on it.
+    @Query("DELETE FROM check_ins WHERE occurrence_id IN (:ids)")
+    suspend fun deleteCheckInsOf(ids: List<String>): Int
+
+    @Query("DELETE FROM challenges WHERE occurrence_id IN (:ids)")
+    suspend fun deleteChallengesOf(ids: List<String>): Int
+
+    @Query("DELETE FROM calendar_links WHERE occurrence_id IN (:ids)")
+    suspend fun deleteCalendarLinksOf(ids: List<String>): Int
+
+    // A conflict names two occurrences and has no foreign key; either side going takes the row with it. Two statements, so each list is bound once.
+    @Query("DELETE FROM conflicts WHERE occ_a IN (:ids)")
+    suspend fun deleteConflictsFrom(ids: List<String>): Int
+
+    @Query("DELETE FROM conflicts WHERE occ_b IN (:ids)")
+    suspend fun deleteConflictsTo(ids: List<String>): Int
+
+    /**
+     * The settings rows named after the occurrence [id]: the command post's first-open instant and any overlap the person accepted with it on
+     * either side. Occurrence ids are UUIDs, so they hold neither of LIKE's wildcards.
+     */
+    @Query(
+        """DELETE FROM settings WHERE key = 'command_post_start:' || :id
+           OR key LIKE 'accepted_overlap:' || :id || ':%' OR key LIKE 'accepted_overlap:%:' || :id || ':%'""",
+    )
+    suspend fun deleteSettingsOf(id: String): Int
+
+    /** The occurrences themselves, with the same conditions as [prunableOccurrenceIds] said again, so that a row that moved in between stays. */
+    @Query("DELETE FROM occurrences WHERE id IN (:ids) AND state IN (:states) AND scheduled_at_utc < :beforeUtc")
+    suspend fun deleteOccurrences(ids: List<String>, states: List<OccurrenceState>, beforeUtc: Long): Int
+
+    /**
+     * Up to [limit] audit rows from before [beforeUtc] that belong to no occurrence: rows about the app as a whole (a reading of the permissions,
+     * a reboot's summary, a pause), and rows of an occurrence that is already gone (one discarded before it rang). Rows of an occurrence that is
+     * still kept stay with it, however old.
+     */
+    @Query(
+        """DELETE FROM events WHERE seq IN (SELECT e.seq FROM events e WHERE e.at_utc < :beforeUtc
+           AND (e.occurrence_id IS NULL OR NOT EXISTS (SELECT 1 FROM occurrences o WHERE o.id = e.occurrence_id)) LIMIT :limit)""",
+    )
+    suspend fun deleteLooseEvents(beforeUtc: Long, limit: Int): Int
 }
 
 @Dao
