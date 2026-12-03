@@ -77,9 +77,17 @@ class ReveilleActivity : ComponentActivity() {
         super.onStart()
         getSystemService(AccessibilityManager::class.java)?.addTouchExplorationStateChangeListener(screenReader)
         viewModel.offerAccessibleConfirm = needsAnotherWayThanHolding() // it may have changed while the activity was stopped
-        // So may the camera consent, the camera permission and the registered codes: a step that cannot scan any more asks its fallback. And
-        // so may NFC: turned off, Secure NFC with the keyguard locked (the screen locked while the ring was away), the tag consent withdrawn,
-        // or the tags deleted: a step that cannot read a tag any more asks its fallback too.
+    }
+
+    /**
+     * The camera consent, the camera permission and the registered codes may have changed while the ring screen was not in front: a step that
+     * cannot scan any more asks its fallback. So may NFC: turned off, Secure NFC with the keyguard locked (the screen locked while the ring was
+     * away), the tag consent withdrawn, or the tags deleted: a step that cannot read a tag any more asks its fallback too. Read at resume, not
+     * at start: resume follows every start, and it also follows a pause that did not stop the screen (split screen, a window or another app over
+     * it), where the person can change those things while the ring stays started.
+     */
+    override fun onResume() {
+        super.onResume()
         viewModel.recheckCapability()
     }
 

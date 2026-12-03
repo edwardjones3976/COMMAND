@@ -41,7 +41,7 @@ val LocalNfcReader = staticCompositionLocalOf<NfcReader> { PlatformNfcReader }
 
 /**
  * The phone's reader through Android's reader mode, on only while it is composed and the activity is resumed (it follows the activity's own
- * resume and pause): ReveilleActivity needs no `onResume`/`onPause` of its own for it. While it is on, card emulation (tap-to-pay) and tag
+ * resume and pause): ReveilleActivity's own `onResume` only re-reads the capability, and turns no reader on or off. While it is on, card emulation (tap-to-pay) and tag
  * dispatch to other apps are paused, which is how reader mode works. It touches no audio: the platform's own tag sound is left as the phone
  * sets it ([FLAG_READER_NO_PLATFORM_SOUNDS][NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS] is not set).
  *
