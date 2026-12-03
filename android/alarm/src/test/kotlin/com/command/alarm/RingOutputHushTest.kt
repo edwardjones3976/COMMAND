@@ -37,7 +37,7 @@ class RingOutputHushTest {
     private fun vibrating(): Boolean = shadowOf(context.getSystemService(VibratorManager::class.java).defaultVibrator).isVibrating
 
     @Test
-    fun `hushed, the tone is silent and the vibration stops; unhushed, both come back`() {
+    fun `hushed, the tone is silent and the vibration stops, and unhushed, both come back`() {
         val o = output()
         o.start()
         assertTrue(vibrating())
