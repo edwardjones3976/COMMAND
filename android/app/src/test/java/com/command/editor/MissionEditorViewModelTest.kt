@@ -351,4 +351,19 @@ class MissionEditorViewModelTest {
         val vm = ready(mission.id)
         vm.await("the warning") { s -> s.restWarningDays == setOf(DayOfWeek.TUESDAY) }
     }
+
+    @Test
+    fun `opening a mission that overlaps another says how many of its alarms do, and one that does not says none (#21)`() {
+        fun save(title: String, at: LocalDateTime) = runBlocking {
+            (missions.save(MissionDraft(title = title, firstAction = "Begin", flexibility = Flexibility.FLEXIBLE, schedule = ScheduleDraft.Once(at))) as SaveResult.Saved).missionId
+        }
+        val standup = save("Standup", LocalDateTime.of(2026, 11, 2, 11, 0))
+        val review = save("Review", LocalDateTime.of(2026, 11, 2, 11, 10))
+        val lunch = save("Lunch", LocalDateTime.of(2026, 11, 2, 13, 0))
+
+        assertEquals(1, ready(standup).state.value.conflicts)
+        assertEquals(1, ready(review).state.value.conflicts)
+        assertEquals(0, ready(lunch).state.value.conflicts)
+    }
+
 }

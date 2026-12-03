@@ -175,8 +175,9 @@ class MissionRepository @Inject constructor(
         // Never on the collector's dispatcher, which is the main thread on the schedule screen: this holds [writes] across database calls, and
         // a lock held by the main thread's queue is never let go if anything on that thread is waiting for the same lock.
         launch(Dispatchers.Default) {
-            db.occurrences().observeFrom(listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED), 0L, Int.MAX_VALUE)
-                .map { rows -> rows.map { it.id to it.scheduledAtUtc } }
+            // A mission under way counts too (#19), so one that is reported done or blocked takes its overlaps with it.
+            db.occurrences().observeFrom(listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED) + UNDER_WAY_STATES, clock.nowMs() - UNDER_WAY_LOOKBACK_MS, Int.MAX_VALUE)
+                .map { rows -> rows.map { Triple(it.id, it.scheduledAtUtc, it.state in UNDER_WAY_STATES) } }
                 .distinctUntilChanged()
                 .collect { writes.withLock { refreshConflicts(clock.nowMs()) } }
         }
@@ -247,7 +248,11 @@ class MissionRepository @Inject constructor(
 
     suspend fun effectiveProfile(missionId: String) = db.missions().get(missionId)?.let { profiles.resolve(it) }
 
-    suspend fun conflictPartner(id: String): String? = db.calendarDao().conflicts().firstOrNull { it.occA == id || it.occB == id }?.let { if (it.occA == id) it.occB else it.occA }
+    /** The occurrence [id] overlaps, preferring one still to come: a mission already under way can be named but not merged or moved. */
+    suspend fun conflictPartner(id: String): String? {
+        val partners = db.calendarDao().conflicts().filter { it.occA == id || it.occB == id }.map { if (it.occA == id) it.occB else it.occA }
+        return partners.firstOrNull { db.occurrences().get(it)?.state in listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED) } ?: partners.firstOrNull()
+    }
 
     /** Explicit series-scope merge; state and mission edits commit before any alarm cancellation. */
     suspend fun resolveConflict(strategy: ConflictStrategy, primaryId: String, secondaryId: String): Boolean = writes.withLock {
@@ -441,17 +446,27 @@ class MissionRepository @Inject constructor(
         return report
     }
 
-    /** Works the overlaps of what is still to come out again. The table is only written when they changed, so a quiet run wakes nobody. */
+    /**
+     * Works the overlaps of what is still to come out again. A mission already under way (rung and taken up, and not yet past its end) counts
+     * against what is still to come (#19), but two that are both under way are not reported: nothing is left to change about them. The
+     * table is only written when they changed, so a quiet run wakes nobody.
+     */
     private suspend fun refreshConflicts(now: Long) {
         val coming = db.occurrences().inStates(listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED))
             .filter { it.scheduledAtUtc >= now && it.missionId != TEST_MISSION_ID }
+        val started = db.occurrences().inStatesBetween(UNDER_WAY_STATES, now - UNDER_WAY_LOOKBACK_MS, now)
+            .filter { it.missionId != TEST_MISSION_ID }
         val minutes = HashMap<String, Int>()
-        for (occ in coming) if (occ.missionId !in minutes) minutes[occ.missionId] = db.missions().get(occ.missionId)?.durationMin ?: 0
-        val found = ConflictDetector.detect(coming.map { TimeInterval(it.id, it.scheduledAtUtc, it.scheduledAtUtc + minutes.getValue(it.missionId) * 60_000L) })
+        for (occ in coming + started) if (occ.missionId !in minutes) minutes[occ.missionId] = db.missions().get(occ.missionId)?.durationMin ?: 0
+        fun endOf(occ: com.command.data.db.OccurrenceRow) = occ.scheduledAtUtc + minutes.getValue(occ.missionId) * 60_000L
+        val considered = coming + started.filter { endOf(it) > now }
+        val comingIds = coming.mapTo(HashSet()) { it.id }
+        val found = ConflictDetector.detect(considered.map { TimeInterval(it.id, it.scheduledAtUtc, endOf(it)) })
+            .filter { it.a in comingIds || it.b in comingIds }
             .map { ConflictRow(it.a, it.b, it.kind) }
             .filter { conflict ->
-                val a = coming.first { it.id == conflict.occA }
-                val b = coming.first { it.id == conflict.occB }
+                val a = considered.first { it.id == conflict.occA }
+                val b = considered.first { it.id == conflict.occB }
                 db.settings().get("accepted_overlap:${a.id}:${b.id}:${a.scheduledAtUtc}:${b.scheduledAtUtc}") != "true" &&
                     db.settings().get("accepted_overlap:${b.id}:${a.id}:${b.scheduledAtUtc}:${a.scheduledAtUtc}") != "true"
             }
@@ -652,6 +667,13 @@ class MissionRepository @Inject constructor(
 
     companion object {
         const val TEST_MISSION_ID = "builtin_test_mission"
+        /** An occurrence in one of these states, rung before now and not yet past its end, is under way and still takes up its time (#19). */
+        val UNDER_WAY_STATES = listOf(
+            OccurrenceState.FIRING, OccurrenceState.ACKNOWLEDGED, OccurrenceState.GUIDED_START,
+            OccurrenceState.STARTED_SELF_REPORTED, OccurrenceState.WORKING_SELF_REPORTED,
+        )
+        /** How far back to look for one under way: the longest mission the importer keeps is a day. */
+        const val UNDER_WAY_LOOKBACK_MS = 24 * 60 * 60_000L
         const val TEST_CATEGORY = "TEST"
         const val DEFAULT_STARTER_MINUTES = 5
 

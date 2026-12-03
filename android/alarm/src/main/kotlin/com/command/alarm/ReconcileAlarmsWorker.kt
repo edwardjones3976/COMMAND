@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.command.data.ReconcileTrigger
+import com.command.domain.model.ConsentKey
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -23,6 +24,9 @@ class ReconcileAlarmsWorker(context: Context, params: WorkerParameters) : Corout
         // First, before anything that can fail: the backstop must exist even if this run gives up, and after an update from a version
         // that never installed it, before the app has been opened.
         ReconcileScheduler.ensurePeriodic(applicationContext)
+        // After a reboot or an update the app may not be opened for days, and the app's start is the other place calendar import is
+        // queued: queue it here too when the person turned it on (#16). KEEP leaves work that WorkManager already brought back alone.
+        if (trigger == ReconcileTrigger.BOOT || trigger == ReconcileTrigger.PACKAGE_REPLACED) ensureCalendarSync()
         return try {
             AlarmEntryPoint.from(applicationContext).arming().run(trigger)
             Result.success()
@@ -30,6 +34,16 @@ class ReconcileAlarmsWorker(context: Context, params: WorkerParameters) : Corout
             throw e
         } catch (e: Exception) {
             if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
+        }
+    }
+
+    private suspend fun ensureCalendarSync() {
+        try {
+            if (AlarmEntryPoint.from(applicationContext).consents().isGranted(ConsentKey.CALENDAR_READ)) CalendarSyncScheduler.ensure(applicationContext)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The reconcile matters more: the next app open queues the import again.
         }
     }
 

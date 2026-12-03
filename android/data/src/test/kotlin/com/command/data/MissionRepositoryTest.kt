@@ -953,4 +953,44 @@ class MissionRepositoryTest {
         assertFalse(f.db.calendarDao().conflicts().any { it.occA == oa.id && it.occB == ob.id || it.occA == ob.id && it.occB == oa.id })
     }
 
+
+    @Test fun `a mission already under way overlaps one still to come, and stops when it is reported done (#19)`() = run {
+        val first = occurrencesOf(saved(draft(title = "Long block", schedule = ScheduleDraft.Once(at(hour))))).single()
+        f.clock.advance(hour)
+        f.repo.apply(first.id, OccurrenceCommand.Fire, EventSource.SERVICE)
+        f.repo.apply(first.id, OccurrenceCommand.Acknowledge(), EventSource.USER)
+        assertEquals(OccurrenceState.ACKNOWLEDGED, f.db.occurrences().get(first.id)!!.state)
+        f.clock.advance(10 * 60_000L)
+
+        // The block runs from +1h for 30 minutes; this one rings at +1h20, inside it.
+        val next = occurrencesOf(saved(draft(title = "Call back", schedule = ScheduleDraft.Once(at(hour + 20 * 60_000L))))).single()
+        val conflicts = f.db.calendarDao().conflicts()
+        assertEquals(1, conflicts.size)
+        assertEquals(setOf(first.id, next.id), setOf(conflicts.single().occA, conflicts.single().occB))
+        assertEquals("the one to come prefers a partner it could be resolved with, and here there is only the one under way", first.id, missions.conflictPartner(next.id))
+
+        f.repo.apply(first.id, OccurrenceCommand.StartGuidance, EventSource.USER)
+        f.repo.apply(first.id, OccurrenceCommand.ReportDone, EventSource.USER)
+        assertEquals(OccurrenceState.COMPLETED_SELF_REPORTED, f.db.occurrences().get(first.id)!!.state)
+        missions.reconcile(ReconcileTrigger.OPEN)
+        assertTrue("done is no longer under way", f.db.calendarDao().conflicts().isEmpty())
+    }
+
+    @Test fun `a mission under way does not overlap what starts after its end, nor one that was missed (#19)`() = run {
+        val taken = occurrencesOf(saved(draft(title = "Taken", schedule = ScheduleDraft.Once(at(hour))))).single()
+        val missed = occurrencesOf(saved(draft(title = "Missed", schedule = ScheduleDraft.Once(at(hour + 5 * 60_000L))))).single()
+        f.clock.advance(hour)
+        f.repo.apply(taken.id, OccurrenceCommand.Fire, EventSource.SERVICE)
+        f.repo.apply(taken.id, OccurrenceCommand.Acknowledge(), EventSource.USER)
+        f.clock.advance(5 * 60_000L)
+        f.repo.apply(missed.id, OccurrenceCommand.Fire, EventSource.SERVICE)
+        f.repo.apply(missed.id, OccurrenceCommand.Miss(MissReason.TIMEOUT), EventSource.SYSTEM)
+        assertEquals(OccurrenceState.MISSED, f.db.occurrences().get(missed.id)!!.state)
+        f.clock.advance(5 * 60_000L)
+
+        // "Taken" ends at +1h30; "Missed" would have run to +1h35 but nobody is doing it.
+        saved(draft(title = "After", schedule = ScheduleDraft.Once(at(hour + 32 * 60_000L))))
+        assertTrue(f.db.calendarDao().conflicts().isEmpty())
+    }
+
 }

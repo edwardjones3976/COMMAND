@@ -44,6 +44,7 @@ interface AlarmEntryPoint {
     fun clock(): Clock
     fun latch(): ErasureLatch
     fun calendarSync(): com.command.data.CalendarSync
+    fun consents(): com.command.data.ConsentStore
 
     companion object {
         fun from(context: Context): AlarmEntryPoint =
