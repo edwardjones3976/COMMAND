@@ -530,7 +530,7 @@ private fun VoiceArea(state: ReveilleUiState.Firing, voice: Challenge.Voice, act
             modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 64.dp).testTag(ReveilleTags.VOICE_SPEAK),
         ) {
             Text(
-                stringResource(if (voice.listening) R.string.voice_listening_button else R.string.voice_speak),
+                stringResource(if (voice.listening) R.string.ring_voice_listening_button else R.string.ring_voice_speak),
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
             )
@@ -539,7 +539,7 @@ private fun VoiceArea(state: ReveilleUiState.Firing, voice: Challenge.Voice, act
             onClick = { actions.onVoiceUnavailable(voice.tryId) },
             modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp).testTag(ReveilleTags.VOICE_CANNOT_SPEAK),
         ) {
-            Text(stringResource(R.string.voice_cannot_speak), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.ring_voice_cannot_speak), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         }
     }
 }

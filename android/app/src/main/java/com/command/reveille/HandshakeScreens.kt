@@ -201,7 +201,7 @@ internal fun NfcWords(challenge: Challenge.Nfc) {
 @Composable
 internal fun VoiceWords(challenge: Challenge.Voice) {
     Text(
-        stringResource(R.string.voice_title),
+        stringResource(R.string.ring_voice_title),
         style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.primary,
         textAlign = TextAlign.Center,
@@ -215,20 +215,20 @@ internal fun VoiceWords(challenge: Challenge.Voice) {
     )
     when {
         challenge.listening -> Text(
-            stringResource(R.string.voice_listening),
+            stringResource(R.string.ring_voice_listening),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag(ReveilleTags.VOICE_LISTENING),
         )
         challenge.heardNothing -> Text(
-            stringResource(R.string.voice_heard_nothing),
+            stringResource(R.string.ring_voice_heard_nothing),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag(ReveilleTags.VOICE_HEARD_NOTHING),
         )
-        challenge.mistaken -> Mistaken(pluralStringResource(R.plurals.voice_wrong, challenge.triesLeft, challenge.triesLeft))
+        challenge.mistaken -> Mistaken(pluralStringResource(R.plurals.ring_voice_wrong, challenge.triesLeft, challenge.triesLeft))
         else -> Text(
-            stringResource(R.string.voice_instruction),
+            stringResource(R.string.ring_voice_instruction),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),

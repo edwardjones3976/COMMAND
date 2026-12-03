@@ -91,17 +91,17 @@
     </plurals>
     <string name="nfc_cannot_touch">Cannot touch a tag? Type a phrase instead</string>
     <!-- The voice handshake (M13c). The alarm goes quiet while the phone listens, and comes back when it stops. -->
-    <string name="voice_title">Say this phrase</string>
-    <string name="voice_instruction">Tap Speak, then say the phrase out loud. The alarm goes quiet while the phone listens.</string>
-    <string name="voice_speak">Speak</string>
-    <string name="voice_listening_button">Listening…</string>
-    <string name="voice_listening">Listening. Say the phrase now.</string>
-    <string name="voice_heard_nothing">Nothing was heard. Tap Speak and say the phrase again. That did not use a try.</string>
-    <plurals name="voice_wrong">
+    <string name="ring_voice_title">Say this phrase</string>
+    <string name="ring_voice_instruction">Tap Speak, then say the phrase out loud. The alarm goes quiet while the phone listens.</string>
+    <string name="ring_voice_speak">Speak</string>
+    <string name="ring_voice_listening_button">Listening…</string>
+    <string name="ring_voice_listening">Listening. Say the phrase now.</string>
+    <string name="ring_voice_heard_nothing">Nothing was heard. Tap Speak and say the phrase again. That did not use a try.</string>
+    <plurals name="ring_voice_wrong">
         <item quantity="one">That was not the phrase. %d try left.</item>
         <item quantity="other">That was not the phrase. %d tries left.</item>
     </plurals>
-    <string name="voice_cannot_speak">Cannot speak? Type a phrase instead</string>
+    <string name="ring_voice_cannot_speak">Cannot speak? Type a phrase instead</string>
 
     <string name="handshake_two_title">Say what you will do first</string>
     <string name="handshake_two_hold_first">First, hold to show you are up</string>
