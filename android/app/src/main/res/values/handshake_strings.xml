@@ -44,6 +44,9 @@
         <item>Awake and ready now</item>
     </string-array>
     <string name="handshake_phrase_fallback">I am awake and here</string>
+    <!-- The language the phrases above are written in, as a language tag. The voice handshake listens in it, so a translation of the phrases
+         must set its own here; until then a phone in another language still hears the phrases in this one. -->
+    <string name="handshake_phrase_language">en</string>
 
     <string name="handshake_progress">Step %1$d of %2$d</string>
 
