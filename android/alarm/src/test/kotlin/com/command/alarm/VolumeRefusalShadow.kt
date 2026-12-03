@@ -23,6 +23,10 @@ class VolumeRefusalShadow : ShadowAudioManager() {
             return
         }
         // ... and with `cmd audio set-hardening throw` it throws instead (measured on API 37: the BOOT reconcile then failed and was retried).
+        if (hardeningThrowsNext > 0) {
+            hardeningThrowsNext--
+            throw IllegalStateException("AudioHardening volume control for api 100 ignored")
+        }
         if (hardeningThrows) throw IllegalStateException("AudioHardening volume control for api 100 ignored")
         broken?.let { throw it }
         super.setStreamVolume(streamType, maxOf(index, floor), flags)
@@ -44,6 +48,10 @@ class VolumeRefusalShadow : ShadowAudioManager() {
 
         @JvmStatic
         var hardeningThrows = false
+
+        /** How many of the next calls hardening makes throw, before they go through again (the nightly run's hardening-throw case, issue #66). */
+        @JvmStatic
+        var hardeningThrowsNext = 0
 
         /** Something nobody expected, thrown by the platform's volume call. */
         @JvmStatic
