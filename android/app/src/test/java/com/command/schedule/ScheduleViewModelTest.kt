@@ -154,4 +154,24 @@ class ScheduleViewModelTest {
         vm.onResume()
         awaitUntil(message = "the next day") { ready()?.today == java.time.LocalDate.of(2026, 11, 3) }
     }
+
+    @Test
+    fun `two missions that overlap are marked on the screen, and the mark goes when one is deleted (#21)`() {
+        val first = saveStandup()
+        val second = runBlocking {
+            val draft = MissionDraft(
+                title = "Review", firstAction = "Open the pull request", flexibility = Flexibility.FLEXIBLE,
+                schedule = ScheduleDraft.Once(LocalDateTime.of(2026, 11, 2, 11, 10)),
+            )
+            (missions.save(draft) as SaveResult.Saved).missionId
+        }
+        awaitUntil(message = "both coming up") { ready()?.upcoming?.size == 2 }
+        val ids = ready()!!.upcoming.map { it.occurrenceId }.toSet()
+        awaitUntil(message = "both marked as overlapping") { ready()?.conflicted == ids }
+
+        runBlocking { missions.delete(second) }
+        awaitUntil(message = "the mark goes with the overlap") { ready()?.let { it.upcoming.size == 1 && it.conflicted.isEmpty() } == true }
+        assertEquals(first, ready()!!.upcoming.single().missionId)
+    }
+
 }

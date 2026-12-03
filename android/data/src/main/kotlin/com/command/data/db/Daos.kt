@@ -121,6 +121,9 @@ interface OccurrenceDao {
     @Query("SELECT * FROM occurrences WHERE state IN (:states) ORDER BY scheduled_at_utc")
     suspend fun inStates(states: List<OccurrenceState>): List<OccurrenceRow>
 
+    @Query("SELECT * FROM occurrences WHERE state IN (:states) AND scheduled_at_utc >= :fromUtc AND scheduled_at_utc < :toUtc ORDER BY scheduled_at_utc")
+    suspend fun inStatesBetween(states: List<OccurrenceState>, fromUtc: Long, toUtc: Long): List<OccurrenceRow>
+
     @Query("SELECT * FROM occurrences WHERE state IN (:states) AND scheduled_at_utc >= :fromUtc ORDER BY scheduled_at_utc LIMIT :limit")
     fun observeFrom(states: List<OccurrenceState>, fromUtc: Long, limit: Int): Flow<List<OccurrenceRow>>
 

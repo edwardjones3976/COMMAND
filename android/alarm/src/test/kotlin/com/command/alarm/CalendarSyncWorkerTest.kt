@@ -11,6 +11,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import com.command.data.CalendarReaderModule
 import com.command.data.ConsentStore
+import com.command.data.ReconcileTrigger
 import com.command.data.db.CalendarSourceRow
 import com.command.data.db.CommandDb
 import com.command.domain.calendar.CalendarInstance
@@ -169,4 +170,32 @@ class CalendarSyncWorkerTest {
         assertEquals(ListenableWorker.Result.success(), doWork(observer = true, attempt = 3))
         assertEquals(1, queued(CalendarSyncWorker.NAME_OBSERVER).size)
     }
+
+    private fun reconcileAfter(trigger: ReconcileTrigger) = runBlocking {
+        TestListenableWorkerBuilder<ReconcileAlarmsWorker>(context)
+            .setInputData(workDataOf(ReconcileAlarmsWorker.KEY_TRIGGER to trigger.name))
+            .build()
+            .doWork()
+    }
+
+    @Test
+    fun `after a reboot the calendar import is queued again without the app being opened, when it was turned on (#16)`() {
+        switchOn()
+        assertTrue("nothing queued before the reboot's reconcile", queued(CalendarSyncWorker.NAME_PERIODIC).isEmpty())
+        assertEquals(ListenableWorker.Result.success(), reconcileAfter(ReconcileTrigger.BOOT))
+        assertEquals(1, queued(CalendarSyncWorker.NAME_PERIODIC).size)
+        assertEquals(1, queued(CalendarSyncWorker.NAME_OBSERVER).size)
+
+        // A second boot leaves the queued work as it is rather than adding to it.
+        reconcileAfter(ReconcileTrigger.BOOT)
+        assertEquals(1, queued(CalendarSyncWorker.NAME_PERIODIC).size)
+    }
+
+    @Test
+    fun `after a reboot nothing is queued for the calendar when import was never turned on (#16)`() {
+        assertEquals(ListenableWorker.Result.success(), reconcileAfter(ReconcileTrigger.BOOT))
+        assertTrue(queued(CalendarSyncWorker.NAME_PERIODIC).isEmpty())
+        assertTrue(queued(CalendarSyncWorker.NAME_OBSERVER).isEmpty())
+    }
+
 }
