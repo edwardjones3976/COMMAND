@@ -66,15 +66,19 @@ class AlarmVolumePolicy @Inject constructor(
         // Written first, so that a ring that dies half-way leaves what is needed to undo it.
         settings.saveVolumeRestore(VolumeRestore(row.id, original = current, set = highest, atUtc = clock.nowMs()))
         // Android 17's background-audio hardening can drop the change without an error (measured on CI's API 37 emulator: one ring in three),
-        // so the level is read back and the change tried a few times more while the ring sounds (amendment 39).
+        // so the level is read back and the change tried a few times more while the ring sounds (amendment 39). With hardening set to throw,
+        // the same early refusal comes as an IllegalStateException, and it is tried again in the same way: giving up at the first one left
+        // the ring at the person's own level on about half of the nightly runs (issue #66, amendment 44). Do Not Disturb's SecurityException
+        // does not pass while the ring sounds, so it is final at once.
         repeat(RAISE_TRIES) { attempt ->
             try {
                 manager.setStreamVolume(AudioManager.STREAM_ALARM, highest, 0)
-            } catch (e: RuntimeException) {
-                if (!isRefusal(e)) throw e
+            } catch (e: SecurityException) {
                 settings.clearVolumeRestore()
                 repository.logEvent(EventType.VOLUME_SET_REFUSED, row, EventSource.SERVICE, EventPayload.EMPTY)
                 return false
+            } catch (e: IllegalStateException) {
+                // Hardening's refusal: like a dropped change, it is read back and tried again below.
             }
             if (manager.getStreamVolume(AudioManager.STREAM_ALARM) != current) return true
             if (attempt < RAISE_TRIES - 1) delay(RAISE_RETRY_MS)

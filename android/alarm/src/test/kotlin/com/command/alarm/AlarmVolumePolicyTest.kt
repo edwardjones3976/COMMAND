@@ -61,6 +61,7 @@ class AlarmVolumePolicyTest {
         VolumeRefusalShadow.ignore = false
         VolumeRefusalShadow.hardeningThrows = false
         VolumeRefusalShadow.ignoreNext = 0
+        VolumeRefusalShadow.hardeningThrowsNext = 0
         hilt.inject()
         audio = ApplicationProvider.getApplicationContext<Context>().getSystemService(AudioManager::class.java)
         assertTrue("the alarm stream has room to be raised", loudest > 5)
@@ -74,6 +75,7 @@ class AlarmVolumePolicyTest {
         VolumeRefusalShadow.ignore = false
         VolumeRefusalShadow.hardeningThrows = false
         VolumeRefusalShadow.ignoreNext = 0
+        VolumeRefusalShadow.hardeningThrowsNext = 0
     }
 
     private fun armed(): OccurrenceRow = runBlocking {
@@ -294,7 +296,21 @@ class AlarmVolumePolicyTest {
         assertFalse(runBlocking { policy.raiseFor(o) })
         assertEquals(3, volume())
         assertNull(record())
-        assertEquals(1, events(o, EventType.VOLUME_SET_REFUSED).size)
+        // Tried for the length of the raise first (issue #66), then logged with what was wanted.
+        assertTrue(events(o, EventType.VOLUME_SET_REFUSED).single().payloadJson.contains("raise"))
+    }
+
+    @Test
+    fun `a raise that hardening makes throw once is tried again while the ring sounds, and then holds`() {
+        // The nightly hardening-throw case failed on about half the nights with the volume never raised (issue #66): the first call came
+        // before the platform counted the ring as foreground, and the raise gave up at once.
+        allowed()
+        val o = armed()
+        VolumeRefusalShadow.hardeningThrowsNext = 2
+        assertTrue(runBlocking { policy.raiseFor(o) })
+        assertEquals(loudest, volume())
+        assertEquals(3, record()!!.original)
+        assertTrue(events(o, EventType.VOLUME_SET_REFUSED).isEmpty())
     }
 
     @Test
