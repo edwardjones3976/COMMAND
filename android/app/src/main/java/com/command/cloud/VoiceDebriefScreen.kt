@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -455,9 +456,12 @@ fun VoiceDebriefScreen(
                                     IconButton(
                                         onClick = {
                                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            val clip = ClipData.newPlainText("Command Notes", "${notes.executiveSummary}\n\n${notes.actionDirectives.joinToString("\n- ")}")
+                                            val clip = ClipData.newPlainText("Command Notes", debriefClipText(notes.executiveSummary, notes.actionDirectives))
                                             clipboard.setPrimaryClip(clip)
-                                            Toast.makeText(context, copiedToastMessage, Toast.LENGTH_SHORT).show()
+                                            // Android 13 and later confirm a copy themselves; a toast as well would say it twice.
+                                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                                Toast.makeText(context, copiedToastMessage, Toast.LENGTH_SHORT).show()
+                                            }
                                         },
                                         modifier = Modifier.testTag(VoiceDebriefTags.COPY_BUTTON),
                                     ) {
@@ -553,3 +557,7 @@ fun VoiceDebriefScreen(
         }
     }
 }
+
+/** What Copy puts on the clipboard: the summary, then every action directive as its own "- " bullet (the first one too). */
+internal fun debriefClipText(summary: String, directives: List<String>): String =
+    if (directives.isEmpty()) summary else summary + "\n\n" + directives.joinToString("\n") { "- $it" }
