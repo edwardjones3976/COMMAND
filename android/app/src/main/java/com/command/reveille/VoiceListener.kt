@@ -94,7 +94,7 @@ object PlatformVoiceListener : VoiceListener {
                     override fun onPartialResults(partialResults: Bundle?) = Unit
                     override fun onEvent(eventType: Int, params: Bundle?) = Unit
                 })
-                if (runCatching { recognizer.startListening(VoiceIntents.recognize()) }.isFailure) report(Heard.Unavailable)
+                if (runCatching { recognizer.startListening(VoiceIntents.recognize(VoiceIntents.phraseLocale(activity))) }.isFailure) report(Heard.Unavailable)
             }
 
             onPauseOrDispose {

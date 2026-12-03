@@ -10,6 +10,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import com.command.R
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -43,12 +44,23 @@ interface VoiceStatus {
     suspend fun availability(): VoiceAvailability
 }
 
-/** What the recogniser is asked for: the phone's own language, its own recogniser, several guesses, and nothing sent anywhere. */
+/** What the recogniser is asked for: the language of the phrase, its own recogniser, several guesses, and nothing sent anywhere. */
 object VoiceIntents {
     /** How many guesses the recogniser gives: the check accepts any one of them. */
     const val MAX_RESULTS = 5
 
-    fun recognize(locale: Locale = Locale.getDefault()): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    /**
+     * The language the phrase on screen is in, which is what the recogniser must listen for: the phrases are resources, and a phone in a
+     * language they are not translated to still shows them in the app's own (English). A phone whose language is the phrases' keeps its own
+     * region (an en-GB model for an en-GB speaker); any other is asked for the phrases' language (amendment 45).
+     */
+    fun phraseLocale(context: Context, phone: Locale = Locale.getDefault()): Locale {
+        val tag = runCatching { context.getString(R.string.handshake_phrase_language) }.getOrNull().orEmpty()
+        val phrases = Locale.forLanguageTag(tag).takeIf { it.language.isNotEmpty() } ?: return phone
+        return if (phone.language == phrases.language) phone else phrases
+    }
+
+    fun recognize(locale: Locale): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale.toLanguageTag())
         .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
@@ -83,16 +95,17 @@ class AndroidVoiceStatus @Inject constructor(@ApplicationContext private val con
     private suspend fun checkOnMain(): VoiceAvailability {
         if (!runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)) return VoiceAvailability.NONE
         val recognizer = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull() ?: return VoiceAvailability.NONE
+        val phrases = VoiceIntents.phraseLocale(context)
         return try {
             withTimeoutOrNull(CHECK_TIMEOUT_MS) {
                 suspendCancellableCoroutine { answer ->
                     val asked = runCatching {
                         recognizer.checkRecognitionSupport(
-                            VoiceIntents.recognize(),
+                            VoiceIntents.recognize(phrases),
                             ContextCompat.getMainExecutor(context),
                             object : RecognitionSupportCallback {
                                 override fun onSupportResult(support: RecognitionSupport) {
-                                    val ready = languageInstalled(support.installedOnDeviceLanguages, Locale.getDefault())
+                                    val ready = languageInstalled(support.installedOnDeviceLanguages, phrases)
                                     if (answer.isActive) answer.resume(if (ready) VoiceAvailability.READY else VoiceAvailability.NO_LANGUAGE)
                                 }
 
