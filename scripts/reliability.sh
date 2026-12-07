@@ -492,12 +492,17 @@ budget_ok() { # budget_ok <state line> : 300 armed, none refused, no cap event, 
 case_budget() {
   reset_app
   local n="${BUDGET_MISSIONS:-500}" rings="${BUDGET_RINGS:-5}" first=180 gap=45
+  # Every daily start is within the first day (2 h ahead, 2 min apart), so each mission has exactly 7 occurrences in the week; past 600 the
+  # later starts fall into the next day and the count below would be wrong.
+  if [ "$n" -gt 600 ]; then result budget FAIL "BUDGET_MISSIONS=$n: at most 600 are supported"; return; fi
   local want=$((n * 7 + rings))
   # In the foreground, so the seeding (no goAsync: it can outlast a broadcast's minute) is neither frozen nor killed.
   open_app
   local t0=$SECONDS
   adb shell am broadcast -a com.command.debug.SEED -p "$PKG" -f 32 --ei missions "$n" --ei rings "$rings" --ei first "$first" --ei gap "$gap" >/dev/null
-  seeded() { event_seen BOOT_RECONCILE "payload_json LIKE '%PERIODIC%'"; }
+  # The seeder logs one line when its reconcile is done. Not the audit log: a PERIODIC run that finds nothing to change (the app's own OPEN run
+  # may have armed everything first) writes no BOOT_RECONCILE.
+  seeded() { timeout 30 adb logcat -d -s DebugSeedReceiver:I 2>/dev/null | grep -q 'seeded '; }
   if ! wait_for 170 seeded; then result budget FAIL "the seed's reconcile did not finish in 170 s (rings start at ${first} s)"; return; fi
   local took=$((SECONDS - t0))
   local total; total="$(sql "SELECT COUNT(*) FROM occurrences")"
@@ -540,6 +545,9 @@ case_budget() {
   rolled="$(sql "SELECT COUNT(*) FROM events WHERE type = 'BOOT_RECONCILE' AND payload_json LIKE '%RING_FIRED%'")"
   say "budget: after the rings armed|waiting|refused|cap|deferred|order = $after; platform alarm clocks=$clocks_after; RING_FIRED reconciles logged=$rolled"
   if ! budget_ok "$after"; then result budget FAIL "after $rings rings: armed|waiting|refused|cap|deferred|order=$after"; return; fi
+  if [ "$clocks_after" -lt 295 ] || [ "$clocks_after" -gt 310 ]; then
+    result budget FAIL "after $rings rings 300 are armed in the database but the platform holds $clocks_after of this app's alarm clocks"; return
+  fi
   if [ "$worst_late" -gt "$MAX_LATE_MS" ]; then result budget FAIL "a ring under load was ${worst_late} ms late (limit $MAX_LATE_MS)"; return; fi
   result budget PASS "$n daily missions ($total occurrences) seeded and reconciled in ${took} s; 300 armed, the soonest, platform alarm clocks $clocks_before then $clocks_after, none refused, no ALARM_CAP; each of $rings rings armed the next waiting alarm (slowest ${worst_roll} ms after the ring); rings at most ${worst_late} ms late"
 }
