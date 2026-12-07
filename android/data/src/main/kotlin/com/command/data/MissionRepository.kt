@@ -269,7 +269,7 @@ class MissionRepository @Inject constructor(
             if (a.state !in listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED) || b.state !in listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED)) return@inTransaction false
             if (db.calendarDao().conflicts().none { (it.occA == primaryId && it.occB == secondaryId) || (it.occA == secondaryId && it.occB == primaryId) }) return@inTransaction false
             when (strategy) {
-                ConflictStrategy.COINCIDE -> db.settings().put(com.command.data.db.SettingRow("accepted_overlap:${a.id}:${b.id}:${a.scheduledAtUtc}:${b.scheduledAtUtc}", "true"))
+                ConflictStrategy.COINCIDE -> db.settings().put(com.command.data.db.SettingRow(acceptedOverlapKey(a, b), "true"))
                 ConflictStrategy.BLEND, ConflictStrategy.MERGE -> {
                     val title = if (strategy == ConflictStrategy.BLEND) "${ma.title} & ${mb.title}" else "${ma.title}/${mb.title}"
                     val action = if (strategy == ConflictStrategy.BLEND) "${ma.firstAction}; ${mb.firstAction}" else ma.firstAction
@@ -450,6 +450,10 @@ class MissionRepository @Inject constructor(
      * Works the overlaps of what is still to come out again. A mission already under way (rung and taken up, and not yet past its end) counts
      * against what is still to come (#19), but two that are both under way are not reported: nothing is left to change about them. The
      * table is only written when they changed, so a quiet run wakes nobody.
+     *
+     * A full week can hold tens of thousands of overlaps (500 missions in waking hours make about 52,000), and this runs under [writes], so
+     * every step is kept to one pass: the occurrences are looked up by id in a map, and the overlaps the person accepted are read in a single
+     * query and looked up in a set, rather than a scan of the list and two settings reads for every overlap.
      */
     private suspend fun refreshConflicts(now: Long) {
         val coming = db.occurrences().inStates(listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED))
@@ -461,14 +465,17 @@ class MissionRepository @Inject constructor(
         fun endOf(occ: com.command.data.db.OccurrenceRow) = occ.scheduledAtUtc + minutes.getValue(occ.missionId) * 60_000L
         val considered = coming + started.filter { endOf(it) > now }
         val comingIds = coming.mapTo(HashSet()) { it.id }
+        // Coming and under way are different states, so no id is in both lists.
+        val byId = considered.associateBy { it.id }
+        val accepted = db.settings().acceptedOverlapKeys().toHashSet()
         val found = ConflictDetector.detect(considered.map { TimeInterval(it.id, it.scheduledAtUtc, endOf(it)) })
             .filter { it.a in comingIds || it.b in comingIds }
             .map { ConflictRow(it.a, it.b, it.kind) }
             .filter { conflict ->
-                val a = considered.first { it.id == conflict.occA }
-                val b = considered.first { it.id == conflict.occB }
-                db.settings().get("accepted_overlap:${a.id}:${b.id}:${a.scheduledAtUtc}:${b.scheduledAtUtc}") != "true" &&
-                    db.settings().get("accepted_overlap:${b.id}:${a.id}:${b.scheduledAtUtc}:${a.scheduledAtUtc}") != "true"
+                val a = byId.getValue(conflict.occA)
+                val b = byId.getValue(conflict.occB)
+                // Accepted either way round: the pair is stored in the order it was resolved in, which need not be the detector's.
+                acceptedOverlapKey(a, b) !in accepted && acceptedOverlapKey(b, a) !in accepted
             }
         val dao = db.calendarDao()
         if (found.toSet() == dao.conflicts().toSet()) return
@@ -477,6 +484,14 @@ class MissionRepository @Inject constructor(
             dao.insertConflicts(found)
         }
     }
+
+    /**
+     * The settings key that says the person accepted [a] and [b] overlapping (coincide). Both times are in it, so moving either occurrence
+     * brings the overlap back. [com.command.data.db.SettingDao.acceptedOverlapKeys] and the pruner's
+     * [com.command.data.db.MaintenanceDao.deleteSettingsOf] depend on this shape.
+     */
+    private fun acceptedOverlapKey(a: com.command.data.db.OccurrenceRow, b: com.command.data.db.OccurrenceRow) =
+        "accepted_overlap:${a.id}:${b.id}:${a.scheduledAtUtc}:${b.scheduledAtUtc}"
 
     // --- global pause -------------------------------------------------------------------------------------------
 
