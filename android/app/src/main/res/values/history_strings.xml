@@ -12,6 +12,11 @@
         <item quantity="one">You started on %1$d of the %2$d day that asked something of you.</item>
         <item quantity="other">You started on %1$d of the %2$d days that asked something of you.</item>
     </plurals>
+    <!-- Shown under the list when the thirty days held more alarms than it shows. The counts above always include them. -->
+    <plurals name="history_not_listed">
+        <item quantity="one">%1$d older alarm from these 30 days is counted above but not listed here.</item>
+        <item quantity="other">%1$d older alarms from these 30 days are counted above but not listed here.</item>
+    </plurals>
     <string name="history_summary_none">Nothing was asked of you in this time.</string>
     <string name="history_summary_note">A day counts when something was due that was yours to answer. Days when your phone was off, COMMAND was paused or your calendar cancelled something are left out. Nothing here adds up to a streak.</string>
 

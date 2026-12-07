@@ -3,6 +3,7 @@ package com.command.data
 import androidx.room.withTransaction
 import com.command.data.db.CommandDb
 import com.command.data.db.ConflictRow
+import com.command.data.db.HistoryFactRow
 import com.command.data.db.MissionRow
 import com.command.data.db.OccurrenceRow
 import com.command.data.db.ScheduleRow
@@ -142,13 +143,29 @@ class MissionRepository @Inject constructor(
      * most 26 hours apart, so an occurrence of a mission pinned to a zone ahead of the phone's can be on a day inside the window while its
      * instant is that much before the phone's midnight. Which of these rows belong to which days is decided afterwards, by
      * `HistoryCalculator.isWithin`, for the list and the counts alike.
+     *
+     * Every row of the window comes back, however many there are, because the counts are made from them: at 500 alarms a day a month is
+     * over 15,000 rows, and a cap would drop the oldest days from the counts without a word. The rows are lean for that reason; a screen
+     * that lists some of them reads their names with [titlesOf].
      */
-    fun observeHistory(days: Int): Flow<List<ScheduleRow>> {
+    fun observeHistory(days: Int): Flow<List<HistoryFactRow>> {
         require(days >= 1)
         val zone = clock.zone()
         val today = java.time.Instant.ofEpochMilli(clock.nowMs()).atZone(zone).toLocalDate()
         val from = today.minusDays((days - 1).toLong()).atStartOfDay(zone).toInstant().toEpochMilli() - ZONE_SLACK_MS
-        return db.occurrences().observeBetween(from, clock.nowMs() + 1, HISTORY_LIMIT)
+        return db.occurrences().observeHistoryFacts(from, clock.nowMs() + 1)
+    }
+
+    /**
+     * The names of [missionIds], by id. A deleted mission keeps its row and so its name; an id with no row at all is left out. Read in
+     * chunks, because SQLite on older phones takes at most 999 bound values in one statement.
+     */
+    suspend fun titlesOf(missionIds: Collection<String>): Map<String, String> {
+        val result = HashMap<String, String>()
+        for (chunk in missionIds.distinct().chunked(TITLE_CHUNK)) {
+            for (row in db.missions().titles(chunk)) result[row.id] = row.title
+        }
+        return result
     }
 
     suspend fun get(id: String): MissionRow? = db.missions().get(id)?.takeIf { it.deletedAt == null }
@@ -789,8 +806,8 @@ class MissionRepository @Inject constructor(
         /** What the DAO's `observeSchedule` reads as still to come; anything else it returned is what has happened. */
         private val UPCOMING_STATES = setOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED, OccurrenceState.FIRING)
 
-        /** The counts of History are made from these rows, so the bound is only against a runaway table: it takes 330 alarms a day to reach it. */
-        private const val HISTORY_LIMIT = 10_000
+        /** How many mission ids [titlesOf] binds in one statement: well under SQLite's oldest limit of 999. */
+        private const val TITLE_CHUNK = 500
 
         /** The most two zones can differ (UTC-12 and UTC+14). */
         private const val ZONE_SLACK_MS = 26 * 60 * 60 * 1000L
