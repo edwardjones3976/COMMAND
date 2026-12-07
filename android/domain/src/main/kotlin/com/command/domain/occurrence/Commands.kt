@@ -12,6 +12,12 @@ sealed class OccurrenceCommand(val label: String) {
     /** ARMED back to SCHEDULED without ringing: a global pause. Pause is not a state of its own. */
     data object Disarm : OccurrenceCommand("DISARM")
 
+    /**
+     * ARMED back to SCHEDULED without ringing, to give its place among the platform's alarms to one that is due sooner: Android takes only so
+     * many alarms from one app. It is not a pause and is not told as one; the occurrence is armed again when it comes near enough.
+     */
+    data object Defer : OccurrenceCommand("DEFER")
+
     data object Fire : OccurrenceCommand("FIRE")
 
     /**

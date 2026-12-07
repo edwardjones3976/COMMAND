@@ -43,6 +43,11 @@ enum class ReconcileTrigger {
  * other way round); [repaired] is how many had been stored but never armed (the app stopped between saving and arming) and now are;
  * [paused] is how many armed alarms a global pause had to take down in this run, and [swallowed] how many occurrences it had held back
  * were recorded as missed because of it when it ended; [refused] is how many alarms the platform would not take: an armed one put back, one never armed until now, or a follow-up.
+ *
+ * Only the soonest alarms are armed (see `MissionRepository.FIRE_ALARM_BUDGET`): [deferred] is how many armed alarms were taken down to
+ * give their place to sooner ones, [rolled] how many that were waiting for a place were armed as the window moved on (one per ring, at
+ * most, in a steady week), and [waiting] how many occurrences still to come are left stored but not yet armed. Waiting is not a fault and
+ * rolling forward is routine, so neither makes a quiet run worth a line in the log.
  */
 data class ReconcileReport(
     val created: Int = 0,
@@ -55,6 +60,9 @@ data class ReconcileReport(
     val paused: Int = 0,
     val swallowed: Int = 0,
     val refused: Int = 0,
+    val deferred: Int = 0,
+    val rolled: Int = 0,
+    val waiting: Int = 0,
 ) {
-    val changedAnything: Boolean get() = created + discarded + lost + missed + precisionChanged + repaired + paused + swallowed + refused > 0
+    val changedAnything: Boolean get() = created + discarded + lost + missed + precisionChanged + repaired + paused + swallowed + refused + deferred > 0
 }

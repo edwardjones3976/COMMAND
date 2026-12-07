@@ -147,6 +147,14 @@ class ScheduleScreenTest {
     }
 
     @Test
+    fun `an occurrence waiting for its alarm to be set is not called set, and is not called a problem`() {
+        show(ready(upcoming = listOf(row("a", "Standup", OccurrenceState.SCHEDULED, at(8, 11), armMode = ArmMode.NONE))))
+        compose.onNodeWithText("Will be set nearer the time").assertIsDisplayed()
+        compose.onNodeWithText("Set").assertDoesNotExist()
+        compose.onNodeWithText("Will not ring. Android refused this alarm.").assertDoesNotExist()
+    }
+
+    @Test
     fun `a refused alarm inside a pause is on hold, with nothing to fix until the pause ends`() {
         show(ready(upcoming = listOf(row("a", "Standup", OccurrenceState.ARMED, at(2, 11), armMode = ArmMode.REFUSED)), pausedUntil = at(2, 15)))
         compose.onNodeWithText("On hold, paused").assertIsDisplayed()

@@ -44,4 +44,19 @@ class FakesTest {
 
         assertEquals(false, scheduler.isArmed(request))
     }
+
+    @Test
+    fun `a scheduler with a capacity refuses a new alarm once full, but still replaces one it holds`() {
+        val scheduler = FakeAlarmScheduler()
+        scheduler.capacity = 2
+        assertEquals(ArmMode.EXACT, scheduler.arm(AlarmRequest("a", 1, AlarmKind.FIRE, 100)))
+        assertEquals(ArmMode.EXACT, scheduler.arm(AlarmRequest("b", 2, AlarmKind.FIRE, 200)))
+
+        assertEquals(ArmMode.REFUSED, scheduler.arm(AlarmRequest("c", 3, AlarmKind.FIRE, 300)))
+        assertEquals(ArmMode.EXACT, scheduler.arm(AlarmRequest("a", 1, AlarmKind.FIRE, 150)))
+        assertEquals(2, scheduler.armed.size)
+
+        scheduler.cancel(AlarmRequest("b", 2, AlarmKind.FIRE, 200))
+        assertEquals("a place let go of is free again", ArmMode.EXACT, scheduler.arm(AlarmRequest("c", 3, AlarmKind.FIRE, 300)))
+    }
 }

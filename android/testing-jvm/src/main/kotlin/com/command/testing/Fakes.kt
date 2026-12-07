@@ -38,13 +38,19 @@ class FakeAlarmScheduler(var exactAllowed: Boolean = true) : AlarmScheduler {
     /** The platform holds as many alarms as it allows, so it takes no more. */
     var refusing = false
 
+    /**
+     * How many alarms of every kind the platform holds before it refuses a new one, like Android's limit of about 500 per app. Setting an alarm
+     * it already holds only replaces it, so that is never refused. Unlimited unless a test sets it.
+     */
+    var capacity: Int = Int.MAX_VALUE
+
     val armed: MutableMap<String, AlarmRequest> = java.util.Collections.synchronizedMap(LinkedHashMap())
     val calls: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
 
     override fun canScheduleExact(): Boolean = exactAllowed
 
     override fun arm(request: AlarmRequest): ArmMode {
-        if (refusing) {
+        if (refusing || (request.identity !in armed && armed.size >= capacity)) {
             armed.remove(request.identity)
             calls += "refused ${request.identity}"
             return ArmMode.REFUSED

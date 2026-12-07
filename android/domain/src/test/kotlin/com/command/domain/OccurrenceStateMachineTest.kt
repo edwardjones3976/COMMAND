@@ -21,6 +21,7 @@ import com.command.domain.occurrence.OccurrenceCommand.AcceptRecovery
 import com.command.domain.occurrence.OccurrenceCommand.Acknowledge
 import com.command.domain.occurrence.OccurrenceCommand.Arm
 import com.command.domain.occurrence.OccurrenceCommand.CheckInDue
+import com.command.domain.occurrence.OccurrenceCommand.Defer
 import com.command.domain.occurrence.OccurrenceCommand.Delay
 import com.command.domain.occurrence.OccurrenceCommand.Disarm
 import com.command.domain.occurrence.OccurrenceCommand.Fire
@@ -97,6 +98,7 @@ class OccurrenceStateMachineTest {
     private val matrixCommands: Map<String, OccurrenceCommand> = linkedMapOf(
         "ARM" to Arm(ArmMode.EXACT),
         "DISARM" to Disarm,
+        "DEFER" to Defer,
         "FIRE" to Fire,
         "ACK" to Acknowledge(),
         "SILENCE" to SafetySilence,
@@ -121,7 +123,7 @@ class OccurrenceStateMachineTest {
 
     private val expectedLegal: Map<OccurrenceState, Set<String>> = mapOf(
         SCHEDULED to setOf("ARM", "MISS_DOWNTIME", "MISS_PAUSED", "SKIP_USER", "SKIP_CALENDAR"),
-        ARMED to setOf("DISARM", "FIRE", "MISS_DOWNTIME", "SKIP_USER", "SKIP_CALENDAR"),
+        ARMED to setOf("DISARM", "DEFER", "FIRE", "MISS_DOWNTIME", "SKIP_USER", "SKIP_CALENDAR"),
         FIRING to setOf("ACK", "SILENCE", "MISS_TIMEOUT", "DELAY", "SKIP_USER"),
         ACKNOWLEDGED to setOf("START_GUIDANCE", "DELAY", "SKIP_USER"),
         SAFETY_SILENCED to setOf("RESUME", "DELAY", "SKIP_USER"),
@@ -217,6 +219,17 @@ class OccurrenceStateMachineTest {
         assertTrue(Effect.DisarmAlarm in paused.effects)
         assertTrue(paused.events.any { it.type == EventType.PAUSED })
         assertEquals(ARMED, applied(paused.snapshot, Arm(ArmMode.EXACT)).state)
+    }
+
+    @Test
+    fun `deferring takes the alarm down without ringing, is not called a pause, and can be armed again`() {
+        val deferred = applied(snap(ARMED), Defer)
+        assertEquals(SCHEDULED, deferred.state)
+        assertTrue(Effect.DisarmAlarm in deferred.effects)
+        assertTrue(deferred.events.any { it.type == EventType.ALARM_DEFERRED })
+        assertFalse(deferred.events.any { it.type == EventType.PAUSED })
+        assertEquals(ARMED, applied(deferred.snapshot, Arm(ArmMode.EXACT)).state)
+        assertTrue(run(snap(SCHEDULED), Defer) is TransitionResult.Illegal)
     }
 
     @Test
