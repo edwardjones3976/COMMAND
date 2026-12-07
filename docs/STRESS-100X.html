@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COMMAND at 100x load</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:64rem;margin:0 auto;padding:1rem;background:#fff;color:#111}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:.4rem .5rem;text-align:left;vertical-align:top}code{font-size:.92em}
+@media (prefers-color-scheme:dark){body{background:#111;color:#eee}th,td{border-color:#555}}</style></head><body>
+<h1>COMMAND at 100x load</h1>
+<p>A stress test of the app at a hundred times normal use, made on 2026-12-07. <b>Normal</b> is about 5 daily missions: 35 armed alarms in the week ahead, and after a year (history is kept for one year, amendment 46) about 1,800 occurrences and 13,000 audit rows. <b>100x</b> is 500 daily missions: 3,500 alarms in the week ahead, 186,000 occurrences and 1.3 million audit rows. The data layer was measured in desktop SQLite against the exported Room schema (<code>scripts/stress/bench_db.py</code>); the overlap check was modelled in Python (<code>scripts/stress/conflicts_model.py</code>). A phone is several times slower than the desktop numbers. Nothing here ran on a device.</p>
+
+<h2>What broke</h2>
+<table>
+<tr><th>#</th><th>Where</th><th>At 100x</th><th>Fix</th></tr>
+<tr><td>1</td><td>Arming against Android's limit of about 500 alarms per app (<code>MissionRepository.reconcileLocked</code>)</td><td>Missions were armed one after another, each its whole week. 3,500 alarms were wanted, so whichever missions came first took the 500 places, and an alarm due tomorrow could be refused while one six days away held a place. A refused alarm does not ring. Every reconcile (each ring, each app open) also made thousands of platform calls.</td><td>PR #79, amendment 47: the soonest 300 alarms across all missions are armed; the rest wait, unarmed, and the reconcile after each ring moves the window on.</td></tr>
+<tr><td>2</td><td>The overlap check (<code>MissionRepository.refreshConflicts</code>)</td><td>About 52,000 overlaps in the week. Each looked its two occurrences up by scanning the list and made two settings queries: about 180 million comparisons and 104,000 queries per run (4.6 s for the lookups alone in the model), holding the write lock. It runs on every reconcile and every change while the schedule is open.</td><td>PR #76: lookups by id, and the accepted overlaps read in one query.</td></tr>
+<tr><td>3</td><td>History (<code>observeHistory</code>, <code>HISTORY_LIMIT = 10_000</code>)</td><td>15,000 alarms in the 30 days, but only the newest 10,000 read, so the month's counts and rates were silently a third short.</td><td>PR #78, amendment 49: every alarm is counted; only the list is bounded, and it says so.</td></tr>
+<tr><td>4</td><td>Reconcile reads (<code>unfiredIds</code>, <code>comingAlarmsOf</code>, <code>conflictsOf</code>)</td><td>Each mission's whole year of history was read to find its few unfired rows: 186,000 rows per reconcile, 200 ms on desktop.</td><td>PR #77: the filter is in SQL, on the existing indexes.</td></tr>
+</table>
+
+<h2>What held</h2>
+<table>
+<tr><th>Query</th><th>Normal</th><th>100x</th></tr>
+<tr><td><code>observeSchedule</code> (200 coming, 50 recent)</td><td>0.9 ms</td><td>28 ms</td></tr>
+<tr><td><code>observeAlarmFacts</code> (newest 50 that rang)</td><td>2.7 ms</td><td>16 ms</td></tr>
+<tr><td><code>inStates(SCHEDULED, ARMED)</code></td><td>0.1 ms</td><td>7 ms</td></tr>
+<tr><td><code>acknowledgedWithoutStart</code>, one mission</td><td>0.4 ms</td><td>0.2 ms</td></tr>
+<tr><td>History pruning's loose-event scan, <code>deleteSettingsOf</code>, recent events</td><td>&lt; 0.4 ms</td><td>&lt; 0.4 ms</td></tr>
+</table>
+<p>These grow with the tables but stay bounded by their indexes and limits. <code>observeAlarmFacts</code> still scans every occurrence (no index fits its order); it is the next one to watch if the tables grow past the one-year window, which the pruning prevents.</p>
+
+<h2>Not covered</h2>
+<p>The screens themselves at 100x (500 rows in the mission list, the schedule's 200), battery, and anything on a real phone. The UI also marks most of the schedule as overlapping at this load, which is true but not useful; that is a product question, not a fault.</p>
+</body></html>
