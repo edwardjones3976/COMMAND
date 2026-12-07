@@ -1070,6 +1070,8 @@ private fun stateLabel(row: ScheduleRow, pausedUntilUtcMs: Long?): String = stri
             when {
                 isHeld(row, pausedUntilUtcMs) -> R.string.schedule_state_held
                 isRefused(row, pausedUntilUtcMs) -> R.string.schedule_state_refused
+                // Only the soonest alarms are set (MissionRepository.FIRE_ALARM_BUDGET): one further off waits its turn, which is not a fault.
+                row.state == OccurrenceState.SCHEDULED -> R.string.schedule_state_waiting
                 row.armMode == ArmMode.INEXACT -> R.string.schedule_state_set_inexact
                 else -> R.string.schedule_state_set
             }

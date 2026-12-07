@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.command.data.db.CommandDb
 import com.command.data.db.ConflictRow
 import com.command.data.db.MissionRow
+import com.command.data.db.OccurrenceRow
 import com.command.data.db.ScheduleRow
 import com.command.domain.alarm.AlarmKind
 import com.command.domain.alarm.AlarmRequest
@@ -90,19 +91,26 @@ data class ScheduleSnapshot(val upcoming: List<ScheduleRow>, val recent: List<Sc
 enum class DraftProblem { TITLE_EMPTY, FIRST_ACTION_EMPTY, IN_THE_PAST, NO_DAYS_SELECTED, READ_ONLY, CATEGORY_RESERVED }
 
 sealed interface SaveResult {
-    /** The mission is stored; [scheduled] alarms exist for its coming week (a far-off one-off counts as one). */
+    /**
+     * The mission is stored; [scheduled] occurrences exist for its coming week (a far-off one-off counts as one). They are armed soonest first
+     * across every mission, so with a great many missions the later ones wait for a place (see [MissionRepository.FIRE_ALARM_BUDGET]).
+     */
     data class Saved(val missionId: String, val scheduled: Int) : SaveResult
     data class Invalid(val problems: Set<DraftProblem>) : SaveResult
 }
 
 /**
- * Creating, editing and deleting missions, and keeping the next week of their occurrences created and armed.
+ * Creating, editing and deleting missions, and keeping the next week of their occurrences created and the soonest of them armed.
  *
  * Occurrences that have not fired are a plan derived from the mission: an edit keeps the ones whose time did not change,
  * discards the rest and creates what is missing, so changing a title never disturbs an alarm that is already armed.
  * Everything that has rung stays as history. Every state change still goes through [OccurrenceRepository]. A background
  * [reconcile] is what makes the stored plan and the platform's alarms match the missions again after anything has
  * disturbed them.
+ *
+ * Android takes only so many alarms from one app (about 500), and refuses the rest. So the week of occurrences is always created, but only
+ * the soonest [FIRE_ALARM_BUDGET] of all of them, whichever missions they belong to, are armed; the others wait, scheduled and unarmed, and
+ * are armed as the ones before them ring. An alarm due tomorrow morning can then never be refused while one six days away holds its place.
  */
 @Singleton
 class MissionRepository @Inject constructor(
@@ -229,7 +237,9 @@ class MissionRepository @Inject constructor(
             }
         }
         occurrences.cancelAlarms(removed)
-        createAndArm(row, zone, wanted, EventSource.USER, PauseStore.active(db, now))
+        createAll(row, zone, wanted)
+        // Arms what of the new plan is among the soonest, and takes down whatever later alarm it pushed out of the window.
+        armWithinBudget(now, PauseStore.active(db, now), row.id)
         refreshConflicts(now)
         SaveResult.Saved(row.id, wanted.size)
     }
@@ -243,6 +253,8 @@ class MissionRepository @Inject constructor(
             occurrences.removeUnfiredRows(unfiredIds(missionId, emptySet(), now, futureOnly = false, includeDelayed = true), EventSource.USER)
         }
         occurrences.cancelAlarms(removed)
+        // The places its alarms held go to what was waiting for one.
+        armWithinBudget(now, PauseStore.active(db, now), null)
         refreshConflicts(now)
     }
 
@@ -299,6 +311,8 @@ class MissionRepository @Inject constructor(
         if (changed) {
             occurrences.cancelAlarms(removed)
             moved?.let { occurrences.rearm(it) }
+            // A merge frees places and a move can carry an alarm out of the window or into it: the soonest are armed again.
+            armWithinBudget(now, PauseStore.active(db, now), null)
             refreshConflicts(now)
         }
         changed
@@ -353,6 +367,7 @@ class MissionRepository @Inject constructor(
         db.withTransaction { if (db.missions().get(TEST_MISSION_ID) == null) db.missions().insert(row) else db.missions().update(row) }
         val occurrence = occurrences.createOccurrence(TEST_MISSION_ID, at, clock.zone().id).occurrence
         occurrences.logEvent(EventType.TEST_RING, occurrence, EventSource.USER, EventPayload.EMPTY)
+        // Armed at once, outside the budget: it is seconds away, and the headroom under the platform's limit is kept for it.
         occurrences.apply(occurrence.id, OccurrenceCommand.Arm(armModeNow()), EventSource.USER)
         occurrence.id
     }
@@ -361,8 +376,11 @@ class MissionRepository @Inject constructor(
      * Makes the stored plan and the platform's alarms match the missions again. Run when the app opens, after a reboot, an
      * update, a clock or zone change or a change of the exact-alarm permission, and every few hours as a backstop:
      *  - each enabled manual mission gets exactly its next week of occurrences (an occurrence at a time the rule no longer
-     *    gives, because the zone or the clock changed, is discarded; a missing one is created and armed);
-     *  - every armed occurrence is asked after, because a reboot or a force-stop silently drops platform alarms: one that
+     *    gives, because the zone or the clock changed, is discarded; a missing one is created);
+     *  - of everything still to come, of every mission, the soonest [FIRE_ALARM_BUDGET] are armed and the rest wait unarmed: an armed one
+     *    that something sooner has pushed out is taken down, and one that waited and has come near enough is armed. A ring queues a run, so
+     *    the window moves on by one with each alarm that rings;
+     *  - every armed occurrence in the window is asked after, because a reboot or a force-stop silently drops platform alarms: one that
      *    is gone is logged as lost and put back;
      *  - an alarm that came due more than ten minutes ago while the phone was off is recorded as missed (and says so)
      *    instead of ringing hours late; one that is only just due, armed or not, rings now.
@@ -382,7 +400,8 @@ class MissionRepository @Inject constructor(
         }
         // A reboot clears the notice in the shade while the pause goes on: it is posted again with the run after the reboot.
         if (pause != null && (trigger == ReconcileTrigger.BOOT || trigger == ReconcileTrigger.PACKAGE_REPLACED)) pauseEffects.started(pause.untilUtcMs)
-        var created = 0
+        // Created only: which of them are armed is decided below, soonest first across every mission, not mission by mission.
+        val createdIds = HashSet<String>()
         var discarded = 0
         var repaired = 0
         var paused = 0
@@ -390,25 +409,37 @@ class MissionRepository @Inject constructor(
             val z = zoneOf(mission, zone)
             val wanted = instantsOf(mission, z, now)
             discarded += discardFuture(mission.id, keep = wanted.toSet(), now, EventSource.SYSTEM)
-            val counts = createAndArm(mission, z, wanted, EventSource.SYSTEM, pause)
-            created += counts.created
-            repaired += counts.repaired
+            createdIds += createAll(mission, z, wanted)
         }
         var rearmed = 0
         var lost = 0
         var missed = 0
         var precisionChanged = 0
         var refused = 0
+        var deferred = 0
+        var rolled = 0
+        val live = ArrayList<OccurrenceRow>()
         for (occ in db.occurrences().inStates(listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED))) {
-            if (pause != null && occ.scheduledAtUtc < pause.untilUtcMs && occ.missionId != TEST_MISSION_ID) {
+            if (isHeld(occ, pause)) {
                 // The pause holds it back: nothing arms it and nothing misses it; the end of the pause settles it.
                 if (occ.state == OccurrenceState.ARMED && occurrences.apply(occ.id, OccurrenceCommand.Disarm, EventSource.SYSTEM) is ApplyResult.Applied) paused++
                 continue
             }
+            // Only what is already past is ever missed: one that waits unarmed for a place in the window is never missed while it is still to come.
             if (occ.scheduledAtUtc < now - GRACE_MS) {
                 val result = occurrences.apply(occ.id, OccurrenceCommand.Miss(MissReason.DOWNTIME, lateMs = now - occ.scheduledAtUtc), EventSource.SYSTEM)
                 if (result is ApplyResult.Applied) missed++
-            } else if (occ.state == OccurrenceState.ARMED) {
+            } else {
+                live += occ
+            }
+        }
+        val budget = budgetOf(live, now)
+        // What has lost its place to something sooner goes first, so that the places it frees are there for what is armed next.
+        for (occ in budget.beyond) {
+            if (occ.state == OccurrenceState.ARMED && occurrences.apply(occ.id, OccurrenceCommand.Defer, EventSource.SYSTEM) is ApplyResult.Applied) deferred++
+        }
+        for (occ in budget.within) {
+            if (occ.state == OccurrenceState.ARMED) {
                 // One the platform refused was never there to lose.
                 if (occ.armMode != ArmMode.REFUSED && !scheduler.isArmed(AlarmRequest(occ.id, occ.requestCode, AlarmKind.FIRE, occ.scheduledAtUtc))) {
                     lost++
@@ -423,16 +454,27 @@ class MissionRepository @Inject constructor(
                     if (mode != occ.armMode) precisionChanged++
                 }
             } else {
-                // Created but never armed (the app stopped in between) and only just due: arm it now, so it rings at once.
+                // Created in this run; or waiting for a place and now near enough; or stored and never armed because the app stopped in between,
+                // which is a repair. Only just due, it rings at once. While some still wait, one never armed cannot be told from one that waited,
+                // and it is counted as rolled in.
                 val mode = armStored(occ.id, EventSource.SYSTEM)
-                if (mode == ArmMode.REFUSED) refused++ else if (mode != null) repaired++
+                when {
+                    mode == ArmMode.REFUSED -> refused++
+                    mode == null || occ.id in createdIds -> Unit
+                    budget.beyond.isNotEmpty() -> rolled++
+                    else -> repaired++
+                }
             }
         }
         for (occ in occurrences.followingUp()) {
             if (occurrences.rearmCheckIn(occ.id) == ArmMode.REFUSED) refused++
         }
         refreshConflicts(now)
-        val report = ReconcileReport(created, discarded, rearmed, lost, missed, precisionChanged, repaired, paused, swallowed, refused)
+        val created = createdIds.size
+        val waiting = budget.beyond.size
+        val report = ReconcileReport(
+            created, discarded, rearmed, lost, missed, precisionChanged, repaired, paused, swallowed, refused, deferred, rolled, waiting,
+        )
         if (trigger.alwaysLogged || report.changedAnything) {
             occurrences.logEvent(
                 EventType.BOOT_RECONCILE, null, EventSource.SYSTEM,
@@ -440,6 +482,7 @@ class MissionRepository @Inject constructor(
                     "trigger" to trigger, "created" to created, "discarded" to discarded,
                     "rearmed" to rearmed, "lost" to lost, "missed" to missed, "precision_changed" to precisionChanged, "repaired" to repaired,
                     "paused" to paused, "swallowed" to swallowed, "refused" to refused,
+                    "deferred" to deferred, "rolled" to rolled, "waiting" to waiting,
                 ),
             )
         }
@@ -617,31 +660,54 @@ class MissionRepository @Inject constructor(
         }
     }
 
-    /** What [createAndArm] did: occurrences created, and ones that already existed but had never been armed and now are. */
-    private class ArmCounts(val created: Int, val repaired: Int)
-
     /** Arms a row that is waiting for it, and answers how the platform took it; null when the row was no longer waiting. */
     private suspend fun armStored(occurrenceId: String, source: EventSource): ArmMode? =
         if (occurrences.apply(occurrenceId, OccurrenceCommand.Arm(armModeNow()), source) is ApplyResult.Applied) occurrences.get(occurrenceId)?.armMode else null
 
     /**
-     * Creates the occurrences that do not exist yet and arms every one that is still waiting to be armed. One the platform refuses is no repair; the
-     * reconcile's own pass over armed rows tries it again and counts it there, once.
+     * Creates the occurrences at [instants] that do not exist yet, unarmed, and answers the ids of the new ones. Which of them are armed is
+     * decided across every mission at once ([budgetOf]), never mission by mission.
      */
-    private suspend fun createAndArm(m: MissionRow, zone: ZoneId, instants: List<Long>, source: EventSource, pause: Pause? = null): ArmCounts {
-        var created = 0
-        var repaired = 0
-        for (at in instants) {
-            val result = occurrences.createOccurrence(m.id, at, zone.id)
-            if (result.isNew) created++
-            if (result.occurrence.state == OccurrenceState.SCHEDULED) {
-                // A pause holds back what is due inside it; the end of the pause settles it.
-                if (pause != null && at < pause.untilUtcMs) continue
-                val mode = armStored(result.occurrence.id, source)
-                if (!result.isNew && mode != null && mode != ArmMode.REFUSED) repaired++
-            }
+    private suspend fun createAll(m: MissionRow, zone: ZoneId, instants: List<Long>): List<String> =
+        instants.mapNotNull { at -> occurrences.createOccurrence(m.id, at, zone.id).takeIf { it.isNew }?.occurrence?.id }
+
+    /** Whether a pause holds this occurrence back. A test alarm is the one thing a pause lets through. */
+    private fun isHeld(occ: OccurrenceRow, pause: Pause?): Boolean =
+        pause != null && occ.scheduledAtUtc < pause.untilUtcMs && occ.missionId != TEST_MISSION_ID
+
+    /** Which occurrences still to come have a place among the armed alarms ([within]), soonest first, and which wait for one ([beyond]). */
+    private class Budget(val within: List<OccurrenceRow>, val beyond: List<OccurrenceRow>)
+
+    /**
+     * Shares the [FIRE_ALARM_BUDGET] places out to [rows] by time, soonest first, across every mission (ties by request code, so the answer
+     * never depends on the order the rows were read in). A test ring, a delayed alarm the person asked for, and anything due within
+     * [ALWAYS_ARM_MS] always have a place, even past the budget: they are few, and the headroom under the platform's limit is kept for them.
+     */
+    private fun budgetOf(rows: List<OccurrenceRow>, now: Long): Budget {
+        val within = ArrayList<OccurrenceRow>()
+        val beyond = ArrayList<OccurrenceRow>()
+        for (occ in rows.sortedWith(compareBy<OccurrenceRow> { it.scheduledAtUtc }.thenBy { it.requestCode })) {
+            val always = occ.missionId == TEST_MISSION_ID || occ.parentOccurrenceId != null || occ.scheduledAtUtc < now + ALWAYS_ARM_MS
+            if (always || within.size < FIRE_ALARM_BUDGET) within += occ else beyond += occ
         }
-        return ArmCounts(created, repaired)
+        return Budget(within, beyond)
+    }
+
+    /**
+     * The window outside a reconcile: arms what waits and now has a place, and takes down an armed alarm that something sooner has pushed out.
+     * Alarms already where they should be are not touched, so an edit makes only the platform calls that it changes; what is overdue, lost or
+     * refused is left to the next reconcile. What [ownMissionId] arms is the person's doing; the rest is the system's.
+     */
+    private suspend fun armWithinBudget(now: Long, pause: Pause?, ownMissionId: String?) {
+        val coming = db.occurrences().inStates(listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED))
+            .filter { it.scheduledAtUtc >= now && !isHeld(it, pause) }
+        val budget = budgetOf(coming, now)
+        for (occ in budget.beyond) {
+            if (occ.state == OccurrenceState.ARMED) occurrences.apply(occ.id, OccurrenceCommand.Defer, EventSource.SYSTEM)
+        }
+        for (occ in budget.within) {
+            if (occ.state == OccurrenceState.SCHEDULED) armStored(occ.id, if (occ.missionId == ownMissionId) EventSource.USER else EventSource.SYSTEM)
+        }
     }
 
     /**
@@ -683,6 +749,20 @@ class MissionRepository @Inject constructor(
         const val MAX_PAUSE_MS = MAX_PAUSE_HOURS * 3_600_000L
 
         const val MAX_STARTER_MINUTES = 60
+
+        /**
+         * How many alarms still to come are armed at once, soonest first across every mission; the rest wait unarmed and are armed as these
+         * ring. Android refuses an app's alarms past about 500 (an IllegalStateException; see `AndroidAlarmScheduler`), and a refused alarm is
+         * a missed one. 300 leaves 200 places for what must never be refused: the ring-end and follow-up alarms of every occurrence that is
+         * ringing or under way, a test ring, a delayed alarm the person asked for and anything due within [ALWAYS_ARM_MS] (all armed even past
+         * the budget), and the alarms a calendar sync moves before the reconcile it queues puts the window right. Normal use (five missions,
+         * 35 alarms a week) never comes near it, so everything in the week is armed; at 500 daily missions it reaches about fourteen hours ahead,
+         * and a ring and the reconcile it queues move it on.
+         */
+        const val FIRE_ALARM_BUDGET = 300
+
+        /** Anything due within this long is armed whatever the budget says: there may be no other run before it is due. */
+        const val ALWAYS_ARM_MS = 60 * 60_000L
         private const val DAY_MS = 24 * 60 * 60 * 1000L
         private const val HORIZON_MS = 7 * DAY_MS
         private const val FAR_MS = 400 * DAY_MS
