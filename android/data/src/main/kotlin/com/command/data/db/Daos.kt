@@ -42,6 +42,10 @@ interface MissionDao {
     @Query("SELECT COUNT(*) FROM missions")
     suspend fun count(): Int
 
+    /** The names of [ids], deleted or not. The caller keeps each call under SQLite's limit on bound values. */
+    @Query("SELECT id, title FROM missions WHERE id IN (:ids)")
+    suspend fun titles(ids: List<String>): List<MissionTitleRow>
+
     /** Hides a mission from every list and stops it generating occurrences. Its history stays. */
     @Query("UPDATE missions SET deleted_at = :now, enabled = 0, sync_rev = sync_rev + 1, sync_dirty = 1 WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
@@ -61,6 +65,20 @@ data class AlarmFactRow(
     val firedAtUtc: Long?,
     val missedAtUtc: Long?,
 )
+
+/** One occurrence as History counts it: when it was due, in which zone, and how it ended. The title is read apart, only for what is listed. */
+data class HistoryFactRow(
+    val occurrenceId: String,
+    val missionId: String,
+    val scheduledAtUtc: Long,
+    val zoneId: String,
+    val state: OccurrenceState,
+    val skipReason: SkipReason?,
+    val missReason: MissReason?,
+)
+
+/** A mission's name, for a list that holds only mission ids. */
+data class MissionTitleRow(val id: String, val title: String)
 
 /** One line of the schedule: an occurrence with the facts about its mission that a list needs. */
 data class ScheduleRow(
@@ -200,12 +218,22 @@ interface OccurrenceDao {
     )
     fun observeAlarmFacts(limit: Int): Flow<List<AlarmFactRow>>
 
-    /** Everything due in [fromUtc, toUtc) of missions that still exist, newest first: what History is made of. */
+    /**
+     * Everything due in [fromUtc, toUtc) of missions that still exist, newest first: what History is counted from. There is no limit,
+     * because a count made from the newest rows only is a wrong count that looks right; what keeps the read small is that each row holds
+     * only what the counts need and the mission's id, not its title, which has no limit of its own. In a transaction, because thousands of
+     * rows can need more than one cursor window, and each further window runs the statement again: a row that moved in between would be
+     * counted twice or not at all.
+     */
+    @Transaction
     @Query(
-        SCHEDULE_SELECT + """ WHERE m.deleted_at IS NULL AND o.scheduled_at_utc >= :fromUtc AND o.scheduled_at_utc < :toUtc
-           ORDER BY o.scheduled_at_utc DESC LIMIT :limit""",
+        """SELECT o.id AS occurrenceId, o.mission_id AS missionId, o.scheduled_at_utc AS scheduledAtUtc, o.zone_id AS zoneId,
+                  o.state AS state, o.skip_reason AS skipReason, o.miss_reason AS missReason
+           FROM occurrences o JOIN missions m ON m.id = o.mission_id
+           WHERE m.deleted_at IS NULL AND o.scheduled_at_utc >= :fromUtc AND o.scheduled_at_utc < :toUtc
+           ORDER BY o.scheduled_at_utc DESC, o.id DESC""",
     )
-    fun observeBetween(fromUtc: Long, toUtc: Long, limit: Int): Flow<List<ScheduleRow>>
+    fun observeHistoryFacts(fromUtc: Long, toUtc: Long): Flow<List<HistoryFactRow>>
 }
 
 @Dao

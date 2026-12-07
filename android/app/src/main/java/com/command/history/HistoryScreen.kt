@@ -50,6 +50,7 @@ object HistoryTags {
     const val WEEK = "history_week"
     const val MONTH = "history_month"
     const val EMPTY = "history_empty"
+    const val NOT_LISTED = "history_not_listed"
     fun day(date: LocalDate) = "history_day_$date"
     fun entry(occurrenceId: String) = "history_entry_$occurrenceId"
 }
@@ -107,6 +108,16 @@ fun HistoryScreen(
                         )
                     }
                     items(day.entries, key = { it.occurrenceId }) { entry -> Entry(entry, onOpenOccurrence) }
+                }
+                if (state.notListed > 0) {
+                    // The list stops at the newest entries; the counts above do not, and the screen says so rather than look complete.
+                    item(key = "not-listed") {
+                        Text(
+                            pluralStringResource(R.plurals.history_not_listed, state.notListed, state.notListed),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 8.dp).testTag(HistoryTags.NOT_LISTED),
+                        )
+                    }
                 }
             }
         }

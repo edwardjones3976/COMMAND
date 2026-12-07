@@ -3,6 +3,7 @@ package com.command.history
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -99,6 +100,19 @@ class HistoryScreenTest {
         compose.onNodeWithContentDescription("Run, ${time(6)}, Timed out").assertIsDisplayed()
         compose.onNodeWithContentDescription("Taxes, ${time(20)}, Skipped").assertIsDisplayed()
         compose.onNodeWithContentDescription("Call, ${time(9)}, The phone was off").assertIsDisplayed()
+    }
+
+    @Test
+    fun `when the list stops short of the month it says how many older alarms are counted but not listed`() {
+        show(ready(month = WindowSummary(30, 15, 30), days = listOf(HistoryDay(today, listOf(entry("a", "Morning pages", 8, HistoryReason.DONE))))).copy(notListed = 14_000))
+        compose.onNodeWithTag(HistoryTags.NOT_LISTED).assertIsDisplayed()
+        compose.onNodeWithText("14000 older alarms from these 30 days are counted above but not listed here.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `when everything is listed nothing is said about it`() {
+        show(ready(days = listOf(HistoryDay(today, listOf(entry("a", "Morning pages", 8, HistoryReason.DONE))))))
+        compose.onAllNodesWithTag(HistoryTags.NOT_LISTED).assertCountEquals(0)
     }
 
     @Test

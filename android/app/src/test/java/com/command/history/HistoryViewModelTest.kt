@@ -1,13 +1,16 @@
 package com.command.history
 
+import androidx.room.withTransaction
 import com.command.data.MissionRepository
 import com.command.data.OccurrenceRepository
 import com.command.data.db.CommandDb
 import com.command.domain.history.HistoryReason
+import com.command.domain.history.WindowSummary
 import com.command.domain.model.EventSource
 import com.command.domain.occurrence.ArmMode
 import com.command.domain.occurrence.MissReason
 import com.command.domain.occurrence.OccurrenceCommand
+import com.command.domain.occurrence.OccurrenceState
 import com.command.domain.occurrence.SkipReason
 import com.command.testing.FakeClock
 import com.command.testing.android.FakeAlarmModule
@@ -185,6 +188,57 @@ class HistoryViewModelTest {
         assertEquals(listOf(LocalDate.of(2026, 10, 4)), ready()!!.days.map { it.date })
         assertEquals(1, ready()!!.month.eligibleDays)
         assertEquals(1, ready()!!.month.daysWithStart)
+    }
+
+    @Test
+    fun `at 500 alarms a day the counts take in every day of the month, and the list says how many it leaves out`() {
+        // The stress case: 500 missions that each came due once a day, from today back to the day before the thirty, which is left out.
+        // On even days back they were done; on odd days the person skipped them. A cap of 10,000 rows would have kept only the newest
+        // twenty days and counted 10 starts over 20 days, with nothing on screen to say so.
+        val perDay = 500
+        val days = 31
+        runBlocking {
+            val template = repo.createOccurrence(testMission("Template").also { db.missions().insert(it) }.id, FakeAlarmModule.T0 - 60 * 24 * hour, "UTC").occurrence
+            var code = 2_000_000
+            db.withTransaction {
+                repeat(perDay) { m ->
+                    val mission = testMission("Mission $m").also { db.missions().insert(it) }
+                    for (d in 0 until days) {
+                        val done = d % 2 == 0
+                        db.occurrences().insert(
+                            template.copy(
+                                id = "o-$m-$d",
+                                missionId = mission.id,
+                                scheduledAtUtc = FakeAlarmModule.T0 - d * 24 * hour - (m + 1) * 60_000L, // all before 09:00 on their day
+                                state = if (done) OccurrenceState.COMPLETED_SELF_REPORTED else OccurrenceState.SKIPPED,
+                                stateVersion = 1,
+                                requestCode = code++,
+                                skipReason = if (done) null else SkipReason.USER,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        awaitUntil(message = "the whole month") { ready()?.month?.eligibleDays == 30 }
+        val r = ready()!!
+        assertEquals("a start on the 15 even days back, among all 30", WindowSummary(30, 15, 30), r.month)
+        assertEquals("a start today and 2, 4 and 6 days back", WindowSummary(7, 4, 7), r.week)
+
+        val listed = r.days.flatMap { it.entries }
+        assertEquals("the list stops at its bound", HistoryViewModel.LIST_LIMIT, listed.size)
+        assertEquals("and says how many of the 15,000 counted it leaves out", perDay * 30 - HistoryViewModel.LIST_LIMIT, r.notListed)
+        assertEquals("the newest are the ones listed", listOf(today, today.minusDays(1)), r.days.map { it.date })
+        assertEquals("with their names", "Mission 0", r.days.first().entries.first().title)
+    }
+
+    @Test
+    fun `at ordinary use everything is listed and nothing is said to be left out`() {
+        occurrence("Morning", 2 * hour, started)
+        occurrence("Yesterday", 26 * hour, guided + OccurrenceCommand.ReportDone)
+        awaitUntil(message = "two entries") { ready()?.days?.sumOf { it.entries.size } == 2 }
+        assertEquals(0, ready()!!.notListed)
     }
 
     @Test
