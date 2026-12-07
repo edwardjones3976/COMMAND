@@ -7,10 +7,11 @@
 #
 #   DEBUG_APK=... NOEXACT_APK=... scripts/reliability.sh [case ...]
 #
-# Cases: kill kill9 forcestop idle revoke backstop trail hardening reboot (default: all, in that order).
+# Cases: kill kill9 forcestop idle revoke backstop trail hardening budget reboot (default: all, in that order).
 # Environment:
 #   DEBUG_APK, NOEXACT_APK   the two APKs (default: the Gradle output paths)
 #   MAX_LATE_MS              the most an alarm may be late on this device (default 15000; see docs/VERIFICATION.html)
+#   BUDGET_MISSIONS, BUDGET_RINGS   the budget case's daily missions (default 500) and rings watched (default 5)
 #   REPORT                   where the result table is written (default: reliability-report.md)
 #   TRAIL                    where the trail case writes the redacted task-loop trail (default: task-loop-trail.md)
 #
@@ -472,6 +473,77 @@ hardening_run() { # hardening_run <enable|throw>
   fi
 }
 
+# The alarm budget at 100x (PR #79): Android refuses an app's alarms past about 500, so only the soonest 300 still to come are armed, across
+# every mission, and the rest wait. This seeds BUDGET_MISSIONS daily missions (default 500: 3,500 occurrences in the week) from two hours ahead,
+# plus BUDGET_RINGS one-off missions a few minutes ahead, and checks on the platform itself that the window holds: 300 armed, the armed ones
+# are exactly the soonest, nothing refused, and each time one of the near alarms rings the next one waiting is armed (the RING_FIRED reconcile).
+# It needs no clock changes: the rings are real ones, minutes apart.
+budget_state() { # one line: armed|waiting|refused rows|ALARM_CAP events|ALARM_DEFERRED events|armed all sooner than waiting (1/0)
+  sql "SELECT (SELECT COUNT(*) FROM occurrences WHERE state = 'ARMED'), (SELECT COUNT(*) FROM occurrences WHERE state = 'SCHEDULED'),
+    (SELECT COUNT(*) FROM occurrences WHERE arm_mode = 'REFUSED'), (SELECT COUNT(*) FROM events WHERE type = 'ALARM_CAP'),
+    (SELECT COUNT(*) FROM events WHERE type = 'ALARM_DEFERRED'),
+    COALESCE((SELECT MAX(scheduled_at_utc) FROM occurrences WHERE state = 'ARMED') <= (SELECT MIN(scheduled_at_utc) FROM occurrences WHERE state = 'SCHEDULED'), 1)"
+}
+budget_ok() { # budget_ok <state line> : 300 armed, none refused, no cap event, the armed ones the soonest
+  local armed waiting refused cap deferred order
+  IFS='|' read -r armed waiting refused cap deferred order <<<"$1"
+  [ "$armed" = 300 ] && [ "$refused" = 0 ] && [ "$cap" = 0 ] && [ "$order" = 1 ]
+}
+case_budget() {
+  reset_app
+  local n="${BUDGET_MISSIONS:-500}" rings="${BUDGET_RINGS:-5}" first=180 gap=45
+  local want=$((n * 7 + rings))
+  # In the foreground, so the seeding (no goAsync: it can outlast a broadcast's minute) is neither frozen nor killed.
+  open_app
+  local t0=$SECONDS
+  adb shell am broadcast -a com.command.debug.SEED -p "$PKG" -f 32 --ei missions "$n" --ei rings "$rings" --ei first "$first" --ei gap "$gap" >/dev/null
+  seeded() { event_seen BOOT_RECONCILE "payload_json LIKE '%PERIODIC%'"; }
+  if ! wait_for 170 seeded; then result budget FAIL "the seed's reconcile did not finish in 170 s (rings start at ${first} s)"; return; fi
+  local took=$((SECONDS - t0))
+  local total; total="$(sql "SELECT COUNT(*) FROM occurrences")"
+  local before; before="$(budget_state)"
+  local clocks_before; clocks_before="$(alarm_clocks)"
+  say "budget: seeded in ${took} s; occurrences=$total (want $want); armed|waiting|refused|cap|deferred|order = $before; platform alarm clocks=$clocks_before"
+  if [ "$total" != "$want" ] || ! budget_ok "$before"; then
+    result budget FAIL "after seeding: occurrences=$total (want $want), armed|waiting|refused|cap|deferred|order=$before, platform alarm clocks=$clocks_before"
+    return
+  fi
+  if [ "$clocks_before" -lt 295 ] || [ "$clocks_before" -gt 310 ]; then
+    result budget FAIL "300 armed in the database but the platform holds $clocks_before of this app's alarm clocks"; return
+  fi
+  # The waiting rows that should be armed next, one for each ring, soonest first (ties by request code, as the budget orders them).
+  local next; next="$(sql "SELECT id FROM occurrences WHERE state = 'SCHEDULED' ORDER BY scheduled_at_utc, request_code LIMIT $rings" | tr '\n' ' ')"
+  local j=0 w ring late roll detail="" worst_late=0 worst_roll=0
+  for w in $next; do
+    ring="$(sql "SELECT o.id FROM occurrences o JOIN missions m ON m.id = o.mission_id WHERE m.title = 'relbudgetring$j'")"
+    fired() { event_seen ALARM_FIRED "occurrence_id = '$ring'"; }
+    local left=$((first + j * gap + 120 - (SECONDS - t0)))
+    [ "$left" -ge 30 ] || left=30
+    if ! wait_for "$left" fired; then
+      result budget FAIL "ring $j never fired (state '$(state_of "$ring")'); $detail"; return
+    fi
+    if ! wait_for 120 state_is "$w" ARMED; then
+      result budget FAIL "ring $j fired but the next waiting alarm was not armed in 120 s (state '$(state_of "$w")'); $detail"; return
+    fi
+    late="$(late_ms "$ring")"
+    roll="$(sql "SELECT a.at_utc - f.at_utc FROM events a, events f WHERE a.occurrence_id = '$w' AND a.type = 'ALARM_ARMED' AND f.occurrence_id = '$ring' AND f.type = 'ALARM_FIRED' ORDER BY a.seq DESC LIMIT 1")"
+    say "budget: ring $j fired ${late} ms late; the next waiting alarm armed ${roll} ms after it"
+    [ "${late:-0}" -gt "$worst_late" ] && worst_late="$late"
+    [ "${roll:-0}" -gt "$worst_roll" ] && worst_roll="$roll"
+    j=$((j + 1))
+  done
+  [ "$j" = "$rings" ] || { result budget FAIL "only $j of $rings waiting alarms found to watch"; return; }
+  sleep 10
+  local after clocks_after rolled
+  after="$(budget_state)"
+  clocks_after="$(alarm_clocks)"
+  rolled="$(sql "SELECT COUNT(*) FROM events WHERE type = 'BOOT_RECONCILE' AND payload_json LIKE '%RING_FIRED%'")"
+  say "budget: after the rings armed|waiting|refused|cap|deferred|order = $after; platform alarm clocks=$clocks_after; RING_FIRED reconciles logged=$rolled"
+  if ! budget_ok "$after"; then result budget FAIL "after $rings rings: armed|waiting|refused|cap|deferred|order=$after"; return; fi
+  if [ "$worst_late" -gt "$MAX_LATE_MS" ]; then result budget FAIL "a ring under load was ${worst_late} ms late (limit $MAX_LATE_MS)"; return; fi
+  result budget PASS "$n daily missions ($total occurrences) seeded and reconciled in ${took} s; 300 armed, the soonest, platform alarm clocks $clocks_before then $clocks_after, none refused, no ALARM_CAP; each of $rings rings armed the next waiting alarm (slowest ${worst_roll} ms after the ring); rings at most ${worst_late} ms late"
+}
+
 booted() { [ "$(ash getprop sys.boot_completed)" = 1 ] && ash service list | grep -q 'activity:'; }
 
 # Last, because a reboot that hangs leaves nothing to test on. The timeout is the point: on the dev box this has hung for good.
@@ -494,7 +566,7 @@ case_reboot() {
 
 main() {
   local cases="$*"
-  [ -n "$cases" ] || cases="kill kill9 forcestop idle revoke backstop trail hardening reboot"
+  [ -n "$cases" ] || cases="kill kill9 forcestop idle revoke backstop trail hardening budget reboot"
   adb wait-for-device
   adb logcat -G 16M
   {
@@ -508,7 +580,7 @@ main() {
   install_apk "$DEBUG_APK" || { result setup FAIL "the debug APK did not install from $DEBUG_APK"; return 1; }
   for name in $cases; do
     case "$name" in
-      kill | kill9 | forcestop | idle | revoke | backstop | trail | hardening | reboot) ;;
+      kill | kill9 | forcestop | idle | revoke | backstop | trail | hardening | budget | reboot) ;;
       *) result "$name" FAIL "no such case"; continue ;;
     esac
     say "=== $name"

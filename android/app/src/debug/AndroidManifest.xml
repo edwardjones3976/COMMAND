@@ -14,5 +14,11 @@
                 <action android:name="com.command.debug.CHECKIN_ARM" />
             </intent-filter>
         </receiver>
+        <!-- Debug builds only: fills the app with a few hundred missions from a shell, for the alarm budget case. See DebugSeedReceiver. -->
+        <receiver android:name="com.command.debug.DebugSeedReceiver" android:exported="true" android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.command.debug.SEED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
