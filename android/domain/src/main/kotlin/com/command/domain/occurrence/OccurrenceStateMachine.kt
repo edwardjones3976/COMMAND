@@ -11,6 +11,7 @@ import com.command.domain.occurrence.OccurrenceCommand.Acknowledge
 import com.command.domain.occurrence.OccurrenceCommand.Arm
 import com.command.domain.occurrence.OccurrenceCommand.BeginStarter
 import com.command.domain.occurrence.OccurrenceCommand.CheckInDue
+import com.command.domain.occurrence.OccurrenceCommand.Defer
 import com.command.domain.occurrence.OccurrenceCommand.Delay
 import com.command.domain.occurrence.OccurrenceCommand.Disarm
 import com.command.domain.occurrence.OccurrenceCommand.Fire
@@ -87,9 +88,10 @@ object OccurrenceStateMachine {
                     applied()
                 } else illegal()
 
-                Disarm -> if (from == ARMED) {
+                // A deferred alarm is told as such, so the log never says a pause took down what only made room for a sooner alarm.
+                Disarm, Defer -> if (from == ARMED) {
                     go(SCHEDULED)
-                    events += DomainEvent(EventType.PAUSED)
+                    events += DomainEvent(if (cmd == Defer) EventType.ALARM_DEFERRED else EventType.PAUSED)
                     effects += Effect.DisarmAlarm
                     applied()
                 } else illegal()
