@@ -97,7 +97,11 @@ class HistoryViewModelTest {
         val dawn = occurrence("Dawn", 4 * hour, rang + OccurrenceCommand.Miss(MissReason.TIMEOUT))
         val yesterday = occurrence("Yesterday", 26 * hour, guided + OccurrenceCommand.ReportDone)
 
-        awaitUntil(message = "three entries") { ready()?.days?.sumOf { it.entries.size } == 3 }
+        // The state is made off the main thread from the latest rows, so a state made while the last command was still being written can
+        // show for a moment: wait for the one that has everything.
+        awaitUntil(message = "three entries, the last one done") {
+            ready()?.days?.let { d -> d.sumOf { it.entries.size } == 3 && d.getOrNull(1)?.entries?.singleOrNull()?.reason == HistoryReason.DONE } == true
+        }
         val days = ready()!!.days
         assertEquals(listOf(today, today.minusDays(1)), days.map { it.date })
         assertEquals("the latest first within a day", listOf(morning, dawn), days[0].entries.map { it.occurrenceId })
@@ -113,7 +117,7 @@ class HistoryViewModelTest {
         occurrence("Skipped", 26 * hour, guided + OccurrenceCommand.Skip(SkipReason.USER)) // yesterday: the person's choice, no start
         occurrence("Phone off", 50 * hour, arrayOf(OccurrenceCommand.Arm(ArmMode.EXACT), OccurrenceCommand.Miss(MissReason.DOWNTIME))) // not the person's doing
 
-        awaitUntil(message = "three entries") { ready()?.days?.sumOf { it.entries.size } == 3 }
+        awaitUntil(message = "three entries, all counted") { ready()?.let { it.days.sumOf { d -> d.entries.size } == 3 && it.month.eligibleDays == 2 } == true }
         val week = ready()!!.week
         assertEquals(7, week.days)
         assertEquals("a start on one day", 1, week.daysWithStart)
@@ -126,7 +130,7 @@ class HistoryViewModelTest {
     @Test
     fun `an old occurrence is in the thirty days and not in the seven`() {
         occurrence("Long ago", 10 * 24 * hour, started)
-        awaitUntil(message = "one entry") { ready()?.days?.size == 1 }
+        awaitUntil(message = "one entry, counted") { ready()?.let { it.days.size == 1 && it.month.daysWithStart == 1 } == true }
         assertEquals(0, ready()!!.week.eligibleDays)
         assertEquals(1, ready()!!.month.eligibleDays)
         assertEquals(1, ready()!!.month.daysWithStart)
