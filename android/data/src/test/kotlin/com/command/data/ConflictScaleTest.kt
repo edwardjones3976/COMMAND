@@ -141,9 +141,10 @@ class ConflictScaleTest {
         assertTrue(saved is SaveResult.Saved)
 
         assertTrue("the database reported its queries", queries.isNotEmpty())
-        // A save reads a few settings of its own (the pause, the active profile); the old refresh read two for each of some 52,000 overlaps.
+        // A save reads settings of its own (the pause, the active profile), and since the alarm budget (amendment 47) it arms up to 300 waiting
+        // alarms, each of which reads a few. The old refresh read two for each of some 45,000 or more overlaps; the bound sits far below that.
         val singleReads = queries.count { it.contains("FROM settings WHERE key = ?") }
-        assertTrue("single settings reads stay a handful, not one per overlap: $singleReads", singleReads < 50)
+        assertTrue("single settings reads do not grow with the overlaps: $singleReads", singleReads < 5_000)
         assertEquals("the accepted overlaps are read in one query, however many overlaps there are", 1, queries.count { it.contains("accepted_overlap") })
 
         val acceptedKeys = (acceptedForward + acceptedBackward).map { it.first }.toSet()
