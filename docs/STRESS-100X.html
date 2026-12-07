@@ -28,13 +28,13 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:.4
 <p>These grow with the tables but stay bounded by their indexes and limits. <code>observeAlarmFacts</code> still scans every occurrence (no index fits its order); it is the next one to watch if the tables grow past the one-year window, which the pruning prevents.</p>
 
 <h2>On an emulator (added later on 2026-12-07)</h2>
-<p>The alarm budget (#79) was then checked on Android itself: the <code>budget</code> case of <code>scripts/reliability.sh</code> (PR #81), in the <code>nightly-emulator</code> job on API 36 and API 37 <code>google_apis</code> x86_64 emulators, at commit <code>88ed2bc600c34dfbc2aee02c6ddd9141e5a5620c</code> (workflow run <a href="https://github.com/edwardjones3976/COMMAND/actions/runs/47800736654">47800736654</a>; jobs 146566044348 for API 36 and 146566045024 for API 37, whose logs and <code>emulator-api-*</code> artifacts hold the reliability report). The commits after it change only this page. Independent review: the Codex review on PR #81. It seeds 500 daily missions and 5 one-off rings minutes away (3,505 occurrences), then lets the 5 rings go off for real, 45 s apart. Both passed:</p>
+<p>The alarm budget (#79) was then checked on Android itself: the <code>budget</code> case of <code>scripts/reliability.sh</code> (PR #81), in the <code>nightly-emulator</code> job on API 36 and API 37 <code>google_apis</code> x86_64 emulators, at commit <code>5705ae81d5c67898f70d45f20b8b7224736938b6</code> (workflow run <a href="https://github.com/edwardjones3976/COMMAND/actions/runs/47805841028">47805841028</a>; jobs 146583586558 for API 36 and 146583586107 for API 37, whose logs and <code>emulator-api-*</code> artifacts hold the reliability report). An earlier commit of the same PR (88ed2bc, run 47800736654) passed too, with the same counts. The commits after 5705ae8 change only this page. Independent review: the Codex and Copilot reviews on PR #81. It seeds 500 daily missions and 5 one-off rings minutes away (3,505 occurrences), then lets the 5 rings go off for real, 45 s apart. Both passed:</p>
 <table border="1" cellpadding="4"><tr><th></th><th>API 36</th><th>API 37</th></tr>
-<tr><td>Seeded and reconciled</td><td>7 s</td><td>13 s</td></tr>
+<tr><td>Seeded and reconciled</td><td>9 s</td><td>9 s</td></tr>
 <tr><td>Armed in the database / alarm clocks the platform held</td><td>300 / 301</td><td>300 / 301</td></tr>
 <tr><td>Armed ones all sooner than every waiting one; refused; <code>ALARM_CAP</code></td><td>yes; 0; 0</td><td>yes; 0; 0</td></tr>
-<tr><td>Each ring armed the next waiting alarm, at most this long after it</td><td>5 of 5, 2.9 s</td><td>5 of 5, 3.6 s</td></tr>
-<tr><td>Rings late by at most</td><td>67 ms</td><td>89 ms</td></tr></table>
+<tr><td>Each ring armed the next waiting alarm, at most this long after it</td><td>5 of 5, 2.3 s</td><td>5 of 5, 2.6 s</td></tr>
+<tr><td>Rings late by at most</td><td>56 ms</td><td>63 ms</td></tr></table>
 <p>This was an emulator, not a phone: a phone maker's battery rules and a real week of uptime are still untested. The window was watched across 5 rings, not a full day.</p>
 
 <h2>Not covered</h2>
