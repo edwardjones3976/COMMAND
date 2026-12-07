@@ -114,6 +114,28 @@ interface OccurrenceDao {
     @Query("SELECT * FROM occurrences WHERE mission_id = :missionId ORDER BY scheduled_at_utc")
     suspend fun forMission(missionId: String): List<OccurrenceRow>
 
+    /**
+     * The mission's occurrences in one of [states] that are due at or after [fromUtc], in time order. A mission keeps up to a year of
+     * history, and the reconcile asks after every mission's coming alarms each time it runs, so the filter has to be in SQL: the
+     * `(mission_id, scheduled_at_utc)` index takes it straight to [fromUtc], and the year before it is never read. Pass [Long.MIN_VALUE]
+     * to have every one in those states, however old.
+     */
+    @Query(
+        """SELECT * FROM occurrences WHERE mission_id = :missionId AND scheduled_at_utc >= :fromUtc AND state IN (:states)
+           ORDER BY scheduled_at_utc""",
+    )
+    suspend fun forMissionInStates(missionId: String, states: List<OccurrenceState>, fromUtc: Long): List<OccurrenceRow>
+
+    /**
+     * How many of the mission's occurrences any overlap names, on either side. Counted in SQL so that a mission's year of history is
+     * not loaded only to be matched against the overlaps; whatever state an occurrence is in, it counts if an overlap names it.
+     */
+    @Query(
+        """SELECT COUNT(*) FROM occurrences WHERE mission_id = :missionId
+           AND id IN (SELECT occ_a FROM conflicts UNION SELECT occ_b FROM conflicts)""",
+    )
+    suspend fun conflictedCount(missionId: String): Int
+
     /** Every occurrence there is, for the one job that has to reach all of them: taking back every alarm before everything is erased. */
     @Query("SELECT * FROM occurrences ORDER BY scheduled_at_utc")
     suspend fun all(): List<OccurrenceRow>
