@@ -134,7 +134,11 @@ class MissionHistoryReadsTest {
         val afterEdit = rowsOf(id)
         assertEquals(history, historyOf(id, history))
         assertEquals(null, f.db.occurrences().get(stale.id))
-        assertEquals(child, f.db.occurrences().get(child.id))
+        // The delay stays where it was. Since the alarm budget (amendment 47) the save also arms what is waiting inside the window, so the
+        // child, inserted here unarmed, may come back armed: its time and its parent are what the edit must not touch.
+        val kept = f.db.occurrences().get(child.id)!!
+        assertEquals(child.scheduledAtUtc, kept.scheduledAtUtc)
+        assertEquals(child.parentOccurrenceId, kept.parentOccurrenceId)
         week.forEach { assertEquals("the old week is gone", null, f.db.occurrences().get(it.id)) }
         val coming = afterEdit.filter { it.parentOccurrenceId == null && it.scheduledAtUtc >= f.t0 }
         assertEquals(List(7) { LocalTime.of(11, 0) }, coming.map { Instant.ofEpochMilli(it.scheduledAtUtc).atZone(f.clock.zone).toLocalTime() })
