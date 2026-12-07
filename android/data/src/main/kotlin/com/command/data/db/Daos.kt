@@ -380,6 +380,15 @@ interface SettingDao {
 
     @Query("DELETE FROM settings WHERE key = :key")
     suspend fun remove(key: String)
+
+    /**
+     * The keys of every overlap the person accepted, in one read: working the overlaps out needs all of them, and there can be tens of
+     * thousands of overlaps to check. A range on the key rather than a LIKE, so the primary key's index finds them; ';' is the character
+     * after ':', so the range holds exactly the keys that start with "accepted_overlap:". Only those whose value is "true" count, as
+     * when each was read on its own.
+     */
+    @Query("SELECT key FROM settings WHERE key >= 'accepted_overlap:' AND key < 'accepted_overlap;' AND value_json = 'true'")
+    suspend fun acceptedOverlapKeys(): List<String>
 }
 
 @Dao
