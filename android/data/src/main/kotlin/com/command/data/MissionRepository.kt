@@ -185,17 +185,13 @@ class MissionRepository @Inject constructor(
     }
 
     /** How many of this mission's coming occurrences overlap another one. */
-    suspend fun conflictsOf(missionId: String): Int {
-        val conflicted = db.calendarDao().conflicts().flatMap { listOf(it.occA, it.occB) }.toSet()
-        return db.occurrences().forMission(missionId).count { it.id in conflicted }
-    }
+    suspend fun conflictsOf(missionId: String): Int = db.occurrences().conflictedCount(missionId)
 
     /** When this mission's alarms still to come will ring, on the phone's clock. A calendar series is one mission with one start and many occurrences, so only these say all of its days. */
     suspend fun comingAlarmsOf(missionId: String): List<LocalDateTime> {
         val now = clock.nowMs()
         val zone = clock.zone()
-        return db.occurrences().forMission(missionId)
-            .filter { it.scheduledAtUtc >= now && (it.state == OccurrenceState.SCHEDULED || it.state == OccurrenceState.ARMED) }
+        return db.occurrences().forMissionInStates(missionId, UNFIRED_STATES, fromUtc = now)
             .map { java.time.Instant.ofEpochMilli(it.scheduledAtUtc).atZone(zone).toLocalDateTime() }
     }
 
@@ -215,8 +211,8 @@ class MissionRepository @Inject constructor(
         // alarm the system has not delivered yet must not be lost by renaming its mission).
         // What a pause is holding back is history in waiting: the ten-minute look-back must not let a rename delete it.
         val held = PauseStore.active(db, now)?.let { p ->
-            db.occurrences().forMission(row.id)
-                .filter { it.state == OccurrenceState.SCHEDULED && it.scheduledAtUtc >= p.sinceUtcMs && it.scheduledAtUtc < now }
+            db.occurrences().forMissionInStates(row.id, listOf(OccurrenceState.SCHEDULED), fromUtc = p.sinceUtcMs)
+                .filter { it.scheduledAtUtc < now }
                 .map { it.scheduledAtUtc }
         }.orEmpty()
         val keep = instantsOf(row, zone, now, lookBackMs = GRACE_MS).toSet() + held
@@ -666,10 +662,10 @@ class MissionRepository @Inject constructor(
      * `futureOnly = false`; the periodic refresh passes true and leaves an overdue one to the grace rule.
      */
     private suspend fun unfiredIds(missionId: String, keep: Set<Long>, now: Long, futureOnly: Boolean, includeDelayed: Boolean): List<String> =
-        db.occurrences().forMission(missionId).filter {
-            (it.state == OccurrenceState.SCHEDULED || it.state == OccurrenceState.ARMED) &&
-                (!futureOnly || it.scheduledAtUtc >= now) && it.scheduledAtUtc !in keep &&
-                (includeDelayed || it.parentOccurrenceId == null)
+        // The state and the time are filtered in SQL: the reconcile runs this for every mission, and a mission's year of history is
+        // nothing it could discard. Only the few rows still waiting to ring come back.
+        db.occurrences().forMissionInStates(missionId, UNFIRED_STATES, fromUtc = if (futureOnly) now else Long.MIN_VALUE).filter {
+            it.scheduledAtUtc !in keep && (includeDelayed || it.parentOccurrenceId == null)
         }.map { it.id }
 
     /** Discards the mission's coming unfired occurrences except those at the [keep] instants. */
@@ -706,6 +702,9 @@ class MissionRepository @Inject constructor(
         private const val MIN_LEAD_MS = 5_000L
         private const val TEST_DELAY_MS = 5_000L
         private const val UPCOMING_LIMIT = 200
+
+        /** An occurrence in one of these has not started to ring: it can still be discarded, and its alarm is still to come. */
+        private val UNFIRED_STATES = listOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED)
 
         /** What the DAO's `observeSchedule` reads as still to come; anything else it returned is what has happened. */
         private val UPCOMING_STATES = setOf(OccurrenceState.SCHEDULED, OccurrenceState.ARMED, OccurrenceState.FIRING)
