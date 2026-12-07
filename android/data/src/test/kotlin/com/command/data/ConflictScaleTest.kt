@@ -51,8 +51,11 @@ class ConflictScaleTest {
     /** Monday 2026-11-02 09:00 UTC, as in [Fixture]. */
     private val t0: Long = ZonedDateTime.of(2026, 11, 2, 9, 0, 0, 0, ZoneOffset.UTC).toInstant().toEpochMilli()
 
-    /** Every query the database ran, with its bound values; filled on the thread that ran it, so it is complete when the call returns. */
-    private val queries: MutableList<Pair<String, List<Any?>>> = Collections.synchronizedList(ArrayList())
+    /**
+     * The text of every query of the settings table the database ran. Only the text: the list of bound values Room hands the callback is its own
+     * and can change while it is read (a ConcurrentModificationException in the first version of this test), so the values are not kept.
+     */
+    private val queries: MutableList<String> = Collections.synchronizedList(ArrayList())
 
     private lateinit var db: CommandDb
     private lateinit var missions: MissionRepository
@@ -61,7 +64,7 @@ class ConflictScaleTest {
     fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), CommandDb::class.java)
             .addCallback(CommandDb.Seed)
-            .setQueryCallback(RoomDatabase.QueryCallback { sql, args -> queries += sql to args.toList() }, Executor { it.run() })
+            .setQueryCallback(RoomDatabase.QueryCallback { sql, _ -> if (sql.contains("settings")) queries += sql }, Executor { it.run() })
             .build()
         val clock = FakeClock(nowMs = t0, elapsedMs = 5_000)
         val scheduler = FakeAlarmScheduler()
@@ -138,11 +141,10 @@ class ConflictScaleTest {
         assertTrue(saved is SaveResult.Saved)
 
         assertTrue("the database reported its queries", queries.isNotEmpty())
-        assertEquals(
-            "no overlap is looked up in the settings by itself",
-            0, queries.count { (_, args) -> args.any { it is String && it.startsWith("accepted_overlap:") } },
-        )
-        assertEquals("the accepted overlaps are read in one query, however many overlaps there are", 1, queries.count { (sql, _) -> sql.contains("accepted_overlap") })
+        // A save reads a few settings of its own (the pause, the active profile); the old refresh read two for each of some 52,000 overlaps.
+        val singleReads = queries.count { it.contains("FROM settings WHERE key = ?") }
+        assertTrue("single settings reads stay a handful, not one per overlap: $singleReads", singleReads < 50)
+        assertEquals("the accepted overlaps are read in one query, however many overlaps there are", 1, queries.count { it.contains("accepted_overlap") })
 
         val acceptedKeys = (acceptedForward + acceptedBackward).map { it.first }.toSet()
         val expected = detectedNow().map { it.first }.filter { it !in acceptedKeys }.toSet()
