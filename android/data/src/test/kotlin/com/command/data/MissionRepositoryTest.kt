@@ -769,11 +769,13 @@ class MissionRepositoryTest {
 
     @Test
     fun `at 500 alarms a day every row of the month comes back, so that the counts made from them are whole`() = run {
-        // The stress case: 500 missions that each came due once a day, every morning before 09:00, for 31 days. The fetch reaches back to
-        // 22:00 on the evening before the thirty days, so the 31st morning is outside it. A cap of 10,000 rows would keep the newest twenty
-        // days and drop the rest from History's counts without a word.
+        // The stress case: 500 missions that each came due once a day, every morning before 09:00, for 32 days. The fetch starts 26 hours
+        // before the first of the thirty days (22:00 two evenings before it), so it takes in 31 mornings and leaves the 32nd out; History
+        // decides afterwards which of them are inside the thirty days. A cap of 10,000 rows would keep the newest twenty days and drop the
+        // rest from History's counts without a word.
         val perDay = 500
-        val days = 31
+        val days = 32
+        val fetched = 31
         val ids = ArrayList<String>(perDay)
         var code = 1_000_000
         f.db.withTransaction {
@@ -793,11 +795,11 @@ class MissionRepositoryTest {
         }
 
         val rows = missions.observeHistory(30).first()
-        assertEquals("every occurrence of the thirty days, not the newest 10,000", perDay * 30, rows.size)
-        assertEquals(perDay * 30, rows.map { it.occurrenceId }.toSet().size)
+        assertEquals("every occurrence the fetch reaches, not the newest 10,000", perDay * fetched, rows.size)
+        assertEquals(perDay * fetched, rows.map { it.occurrenceId }.toSet().size)
         assertEquals("newest first", rows.map { it.scheduledAtUtc }.sortedDescending(), rows.map { it.scheduledAtUtc })
         val perDate = rows.groupingBy { Instant.ofEpochMilli(it.scheduledAtUtc).atZone(ZoneOffset.UTC).toLocalDate() }.eachCount()
-        assertEquals("each of the thirty days, the oldest included, is whole", List(30) { perDay }, perDate.values.toList())
+        assertEquals("each day it reaches, the oldest included, is whole", List(fetched) { perDay }, perDate.values.toList())
 
         // Names are read apart, for every mission at once; a repeated id is asked for once.
         val titles = missions.titlesOf(ids + ids)
