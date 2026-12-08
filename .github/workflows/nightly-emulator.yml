@@ -22,7 +22,7 @@ concurrency:
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 140
     strategy:
       fail-fast: false
       matrix:
@@ -45,7 +45,7 @@ jobs:
       - name: Build the APKs and the instrumented tests
         run: ./gradlew --no-daemon assembleDebug assembleNoexact assembleDebugAndroidTest
       - name: Instrumented tests, then the reliability cases
-        timeout-minutes: 75
+        timeout-minutes: 90
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -58,7 +58,7 @@ jobs:
           disable-animations: true
           working-directory: android
           # One line: the action runs each line on its own and stops at the first failure, and the reliability cases must run either way.
-          script: rc=0; timeout 1500 ./gradlew --no-daemon :app:connectedDebugAndroidTest || rc=1; timeout 60 adb logcat -d > logcat-instrumented.txt; REPORT=reliability-report.md timeout 1800 bash ../scripts/reliability.sh || rc=1; cat reliability-report.md >> "$GITHUB_STEP_SUMMARY"; if [ -f task-loop-trail.md ]; then echo >> "$GITHUB_STEP_SUMMARY"; cat task-loop-trail.md >> "$GITHUB_STEP_SUMMARY"; fi; exit $rc
+          script: rc=0; timeout 1500 ./gradlew --no-daemon :app:connectedDebugAndroidTest || rc=1; timeout 60 adb logcat -d > logcat-instrumented.txt; REPORT=reliability-report.md timeout 2700 bash ../scripts/reliability.sh || rc=1; cat reliability-report.md >> "$GITHUB_STEP_SUMMARY"; if [ -f task-loop-trail.md ]; then echo >> "$GITHUB_STEP_SUMMARY"; cat task-loop-trail.md >> "$GITHUB_STEP_SUMMARY"; fi; exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:

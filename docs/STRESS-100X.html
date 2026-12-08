@@ -5,7 +5,7 @@
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:.4rem .5rem;text-align:left;vertical-align:top}code{font-size:.92em}
 @media (prefers-color-scheme:dark){body{background:#111;color:#eee}th,td{border-color:#555}}</style></head><body>
 <h1>COMMAND at 100x load</h1>
-<p>A stress test of the app at a hundred times normal use, made on 2026-12-07. <b>Normal</b> is about 5 daily missions: 35 armed alarms in the week ahead, and after a year (history is kept for one year, amendment 46) about 1,800 occurrences and 13,000 audit rows. <b>100x</b> is 500 daily missions: 3,500 alarms in the week ahead, 186,000 occurrences and 1.3 million audit rows. The data layer was measured in desktop SQLite against the exported Room schema (<code>scripts/stress/bench_db.py</code>); the overlap check was modelled in Python (<code>scripts/stress/conflicts_model.py</code>). A phone is several times slower than the desktop numbers. Nothing here ran on a device.</p>
+<p>A stress test of the app at a hundred times normal use, made on 2026-12-07. <b>Normal</b> is about 5 daily missions: 35 armed alarms in the week ahead, and after a year (history is kept for one year, amendment 46) about 1,800 occurrences and 13,000 audit rows. <b>100x</b> is 500 daily missions: 3,500 alarms in the week ahead, 186,000 occurrences and 1.3 million audit rows. The data layer was measured in desktop SQLite against the exported Room schema (<code>scripts/stress/bench_db.py</code>); the overlap check was modelled in Python (<code>scripts/stress/conflicts_model.py</code>). A phone is several times slower than the desktop numbers. The alarm budget was later checked on emulators (below); nothing ran on a real phone.</p>
 
 <h2>What broke</h2>
 <table>
@@ -26,6 +26,16 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:.4
 <tr><td>History pruning's loose-event scan, <code>deleteSettingsOf</code>, recent events</td><td>&lt; 0.4 ms</td><td>&lt; 0.4 ms</td></tr>
 </table>
 <p>These grow with the tables but stay bounded by their indexes and limits. <code>observeAlarmFacts</code> still scans every occurrence (no index fits its order); it is the next one to watch if the tables grow past the one-year window, which the pruning prevents.</p>
+
+<h2>On an emulator (added later on 2026-12-07)</h2>
+<p>The alarm budget (#79) was then checked on Android itself: the <code>budget</code> case of <code>scripts/reliability.sh</code> (PR #81), in the <code>nightly-emulator</code> job on API 36 and API 37 <code>google_apis</code> x86_64 emulators, at commit <code>5705ae81d5c67898f70d45f20b8b7224736938b6</code> (workflow run <a href="https://github.com/edwardjones3976/COMMAND/actions/runs/47805841028">47805841028</a>; jobs 146583586558 for API 36 and 146583586107 for API 37, whose logs and <code>emulator-api-*</code> artifacts hold the reliability report). An earlier commit of the same PR (88ed2bc, run 47800736654) passed too, with the same counts. The commits after 5705ae8 change only this page. Independent review: the Codex and Copilot reviews on PR #81. It seeds 500 daily missions and 5 one-off rings minutes away (3,505 occurrences), then lets the 5 rings go off for real, 45 s apart. Both passed:</p>
+<table border="1" cellpadding="4"><tr><th></th><th>API 36</th><th>API 37</th></tr>
+<tr><td>Seeded and reconciled</td><td>9 s</td><td>9 s</td></tr>
+<tr><td>Armed in the database / alarm clocks the platform held</td><td>300 / 301</td><td>300 / 301</td></tr>
+<tr><td>Armed ones all sooner than every waiting one; refused; <code>ALARM_CAP</code></td><td>yes; 0; 0</td><td>yes; 0; 0</td></tr>
+<tr><td>Each ring armed the next waiting alarm, at most this long after it</td><td>5 of 5, 2.3 s</td><td>5 of 5, 2.6 s</td></tr>
+<tr><td>Rings late by at most</td><td>56 ms</td><td>63 ms</td></tr></table>
+<p>This was an emulator, not a phone: a phone maker's battery rules and a real week of uptime are still untested. The window was watched across 5 rings, not a full day.</p>
 
 <h2>Not covered</h2>
 <p>The screens themselves at 100x (500 rows in the mission list, the schedule's 200), battery, and anything on a real phone. The UI also marks most of the schedule as overlapping at this load, which is true but not useful; that is a product question, not a fault.</p>
