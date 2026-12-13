@@ -58,23 +58,29 @@
 
     <h2 id="calendar-preview-29">Standalone Calendar Preview 2.9-dev</h2>
     <p class="muted">13 December 2026 · <code>app.command.calendarpreview</code> · version code 11</p>
-    <p><strong>The standalone pilot was updated in place with calendar alerts enabled.</strong> The separate COMMAND rebuild still needs its own device checks. This update covers calendar events and tasks stored as events. It leaves standalone task and phone call notifications alone.</p>
+    <p><strong>The installed pilot now uses Voice Studio without the temporary Test modes panel.</strong> It handles calendar events and tasks stored as events. Standalone task and phone call notifications remain unchanged. The separate COMMAND rebuild still needs its own device checks.</p>
 
-    <h3>Using the pilot</h3>
+    <h3>Using Voice Studio</h3>
     <ul>
-      <li>Open Voice &amp; handshake to choose a director, preset, voice, handshake and break delivery in one studio. Use Hear Voice to preview the line. Test modes include MAX. Gentler break delivery is optional.</li>
-      <li><strong>Save profile</strong> updates practice settings. <strong>Apply to live alerts</strong> asks for confirmation before changing future reminders. An incoming reminder closes an unfinished confirmation. Custom opening lines use offline speech and stay out of live alerts.</li>
+      <li>Open <strong>Voice &amp; handshake</strong> to choose a director, preset, voice, handshake and optional gentler break delivery. Use <strong>Hear Voice</strong> for the current line. In Soundboard, tap a phrase to play it, tap it again to stop or choose another phrase to switch. Calendar and practice alerts take priority over previews.</li>
+      <li>Choose a handshake and tap <strong>Try</strong> for silent practice. All seven methods are available. A break cue uses wrap-up wording. Folding keeps completed steps and typed text in memory. An interrupted hold starts over. Practice ends before a timer or check-in starts.</li>
+      <li><strong>Save profile</strong> updates practice settings. <strong>Apply to live alerts</strong> asks for confirmation before changing future reminders. Incoming reminders close unfinished practice and confirmation dialogs. Custom opening lines use offline speech and stay out of live alerts.</li>
+      <li>The MAX comparison and its 100 sample clips remain in the separate portable sampler. Regular presets, Soundboard and practice alerts remain available in the app.</li>
+    </ul>
+
+    <h3>Using the calendar</h3>
+    <ul>
       <li>Search the loaded week by event or calendar name from the menu, the Timeline toolbar or Ctrl+F. Filters and date counts follow the results. Closing search returns to the previous section. Searching does not change alert rules.</li>
       <li>Quick starts and custom practice missions can be minimized and resumed separately. A pending live reminder stays accessible while editing or browsing.</li>
     </ul>
 
     <h3>Verification for this build</h3>
     <ul>
-      <li><strong>Physical foldable.</strong> The installed APK matched the tested file. Calendar access, notifications and exact alarms remained authorized. Android retained one scheduled calendar alarm with the same trigger time. Home showed live delivery on. The menu opened Voice Studio with the active profile, director selector, preview controls and settings visible.</li>
-      <li><strong>Local tests.</strong> All 234 unit tests and 204 Robolectric tests passed with zero skips. Simulations covered editing through folds and keyboard changes, a reminder interrupting a draft, and dismissal of an outdated live voice confirmation. Release lint, APK signing and alignment checks passed.</li>
-      <li><strong>Still to verify.</strong> This update ran silently. A scheduled alarm alone cannot establish delivery. Locked-screen playback, Bluetooth routing, extended idle and reboot recovery still need physical checks on this build.</li>
+      <li><strong>Physical foldable</strong> · A silent in-place update preserved calendar, notification and exact-alarm access. The installed APK matched the tested file. Android showed one calendar alarm at the same trigger time before and after the update. The foreground app stayed in place.</li>
+      <li><strong>Local checks</strong> · All 234 unit tests and 221 Robolectric tests passed with zero skips. Simulations covered folding, playback interruptions, handshake practice and removal of the panel for every director. Release lint, signing and alignment passed. The clean APK excluded the retired comparison classes and clips. All 1,075 regular audio files matched the earlier build byte for byte.</li>
+      <li><strong>Open checks</strong> · The installed build still needs hands-on UI, audible delivery, lock-screen, Bluetooth, extended idle and reboot checks. A scheduled alarm alone cannot establish delivery. The instrumentation APK was built but has not been run for this update.</li>
     </ul>
-    <p>Installed pilot APK SHA-256<br><code>1b7264fd6410f00a<wbr>c2f928565c00afa3<wbr>6a7949799476ef87<wbr>927e91a566894cc3</code></p>
+    <p>Installed pilot APK SHA-256<br><code>50ee0dd02af9aea5<wbr>9a5b4cf5249a01cd<wbr>f9931fd3b8fa54ad<wbr>6537987b8b3c51d9</code></p>
 
     <h2 id="calendar-preview-24">Earlier pilot results for Calendar Preview 2.4</h2>
     <p class="muted">12 December 2026 · <code>app.command.calendarpreview</code> · version code 6</p>
