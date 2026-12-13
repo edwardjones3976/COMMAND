@@ -10,7 +10,7 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header>
-    <p class="muted">Project COMMAND · public repository · updated 2026-12-12 with the standalone Calendar Preview 2.4 pilot</p>
+    <p class="muted">Project COMMAND · public repository · updated 2026-12-13 with the standalone Calendar Preview 2.9-dev pilot</p>
     <h1 id="main">Status</h1>
   </header>
   <main>
@@ -56,9 +56,29 @@
       <li>Reading an NFC tag at all (most emulators have no NFC, so every NFC path ran only under Robolectric), and reading one over the lock screen, which depends on the phone maker and the Android version.</li>
     </ul>
 
-    <h2 id="calendar-preview-24">Standalone Calendar Preview 2.4</h2>
+    <h2 id="calendar-preview-29">Standalone Calendar Preview 2.9-dev</h2>
+    <p class="muted">13 December 2026 · <code>app.command.calendarpreview</code> · version code 11</p>
+    <p><strong>The standalone pilot was updated in place with calendar alerts enabled.</strong> The separate COMMAND rebuild still needs its own device checks. This update covers calendar events and tasks stored as events. It leaves standalone task and phone call notifications alone.</p>
+
+    <h3>Using the pilot</h3>
+    <ul>
+      <li>Open Voice &amp; handshake to choose a director, preset, voice, handshake and break delivery in one studio. Use Hear Voice to preview the line. Test modes include MAX. Gentler break delivery is optional.</li>
+      <li><strong>Save profile</strong> updates practice settings. <strong>Apply to live alerts</strong> asks for confirmation before changing future reminders. An incoming reminder closes an unfinished confirmation. Custom opening lines use offline speech and stay out of live alerts.</li>
+      <li>Search the loaded week by event or calendar name from the menu, the Timeline toolbar or Ctrl+F. Filters and date counts follow the results. Closing search returns to the previous section. Searching does not change alert rules.</li>
+      <li>Quick starts and custom practice missions can be minimized and resumed separately. A pending live reminder stays accessible while editing or browsing.</li>
+    </ul>
+
+    <h3>Verification for this build</h3>
+    <ul>
+      <li><strong>Physical foldable.</strong> The installed APK matched the tested file. Calendar access, notifications and exact alarms remained authorized. Android retained one scheduled calendar alarm with the same trigger time. Home showed live delivery on. The menu opened Voice Studio with the active profile, director selector, preview controls and settings visible.</li>
+      <li><strong>Local tests.</strong> All 234 unit tests and 204 Robolectric tests passed with zero skips. Simulations covered editing through folds and keyboard changes, a reminder interrupting a draft, and dismissal of an outdated live voice confirmation. Release lint, APK signing and alignment checks passed.</li>
+      <li><strong>Still to verify.</strong> This update ran silently. A scheduled alarm alone cannot establish delivery. Locked-screen playback, Bluetooth routing, extended idle and reboot recovery still need physical checks on this build.</li>
+    </ul>
+    <p>Installed pilot APK SHA-256<br><code>1b7264fd6410f00a<wbr>c2f928565c00afa3<wbr>6a7949799476ef87<wbr>927e91a566894cc3</code></p>
+
+    <h2 id="calendar-preview-24">Earlier pilot results for Calendar Preview 2.4</h2>
     <p class="muted">12 December 2026 · <code>app.command.calendarpreview</code> · version code 6</p>
-    <p><strong>Keep existing calendar notifications enabled during the pilot.</strong> The preview installs alongside COMMAND. Its results apply only to this separate package. The main app still needs the phone checks listed above.</p>
+    <p><strong>The 2.4 pilot guidance was to keep existing calendar notifications enabled.</strong> The preview installs alongside COMMAND. Its results apply only to this separate package. The main app still needs the phone checks listed above.</p>
 
     <h3>What changed</h3>
     <ul>
@@ -76,7 +96,7 @@
     </ul>
     <p>Tested pilot APK SHA-256<br><code>6b23c140ddf7ce2c<wbr>0d7c8f0480b0ee5d<wbr>262d8fc5c6e8dbad<wbr>f189eaca6f03ff9c</code></p>
 
-    <h3>Before relying on the preview alone</h3>
+    <h3>Open checks recorded for 2.4</h3>
     <p>The emulator system interface stopped responding during a separate manual confirmation check and the restart test stalled. Repeat the confirmation and reboot checks. Verify locked-screen delivery, speaker and Bluetooth audibility, prolonged idle, calendar deletions, permission loss and restoration, and repeated reminders on a physical device.</p>
 
     <h2>Repository facts</h2>
