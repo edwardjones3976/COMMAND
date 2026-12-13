@@ -58,7 +58,15 @@
 
     <h2 id="calendar-preview-29">Standalone Calendar Preview 2.9-dev</h2>
     <p class="muted">13 December 2026 · <code>app.command.calendarpreview</code> · version code 11</p>
-    <p><strong>The installed pilot now uses Voice Studio without the temporary Test modes panel.</strong> It handles calendar events and tasks stored as events. Standalone task and phone call notifications remain unchanged. The separate COMMAND rebuild still needs its own device checks.</p>
+    <p><strong>The installed pilot puts Upcoming reminders on Home.</strong> It handles calendar events and tasks stored as events. Standalone task and phone call notifications remain unchanged. The separate COMMAND rebuild still needs its own device checks.</p>
+
+    <h3>Home and upcoming reminders</h3>
+    <ul>
+      <li>Home shows the next calendar check or retry and any delivery warning. Event titles stay hidden until you open the preview. Voice and practice shortcuts share a compact panel.</li>
+      <li>Open <strong>Upcoming reminders</strong> to browse eligible alerts and wrap-ups by reminder date. Tap a row to see the event start, calendar and suggested first step. Tap again to collapse it. Folding the screen keeps the selection.</li>
+      <li><strong>Show in timeline</strong> clears the previous filter and highlights that reminder. Early reminders for events beyond the displayed week show the start time without a timeline link. Quiet and Review events remain available in the timeline.</li>
+      <li>The preview uses the last calendar read. Past reminder times drop off while browsing. Tap <strong>Sync</strong> after calendar edits or a date or time zone change. A successful sync returns to the preview. Opening a row is silent and leaves delivered alerts available.</li>
+    </ul>
 
     <h3>Using Voice Studio</h3>
     <ul>
@@ -77,10 +85,10 @@
     <h3>Verification for this build</h3>
     <ul>
       <li><strong>Physical foldable</strong> · A silent in-place update preserved calendar, notification and exact-alarm access. The installed APK matched the tested file. Android showed one calendar alarm at the same trigger time before and after the update. The foreground app stayed in place.</li>
-      <li><strong>Local checks</strong> · All 234 unit tests and 221 Robolectric tests passed with zero skips. Simulations covered folding, playback interruptions, handshake practice and removal of the panel for every director. Release lint, signing and alignment passed. The clean APK excluded the retired comparison classes and clips. All 1,075 regular audio files matched the earlier build byte for byte.</li>
+      <li><strong>Local checks</strong> · All 465 checks passed with zero skips, including 234 unit tests and 231 Robolectric tests. Simulations covered the cover and inner layouts, folding, reminder expiry, permission loss, sync and cancellation, and jumping into a 224-event timeline. Release lint, signing and alignment passed. The clean APK excluded the retired comparison classes and clips. All 1,075 regular audio files matched the earlier build byte for byte.</li>
       <li><strong>Open checks</strong> · The installed build still needs hands-on UI, audible delivery, lock-screen, Bluetooth, extended idle and reboot checks. A scheduled alarm alone cannot establish delivery. The instrumentation APK was built but has not been run for this update.</li>
     </ul>
-    <p>Installed pilot APK SHA-256<br><code>50ee0dd02af9aea5<wbr>9a5b4cf5249a01cd<wbr>f9931fd3b8fa54ad<wbr>6537987b8b3c51d9</code></p>
+    <p>Installed pilot APK SHA-256<br><code>80cf8a21bc8a5c35<wbr>1b1c6a89ff67d9f7<wbr>f8d4eebf2125b20d<wbr>cab27d3ffa5a40a8</code></p>
 
     <h2 id="calendar-preview-24">Earlier pilot results for Calendar Preview 2.4</h2>
     <p class="muted">12 December 2026 · <code>app.command.calendarpreview</code> · version code 6</p>
