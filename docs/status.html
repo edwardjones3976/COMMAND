@@ -58,7 +58,15 @@
 
     <h2 id="calendar-preview-29">Standalone Calendar Preview 2.9-dev</h2>
     <p class="muted">13 December 2026 · <code>app.command.calendarpreview</code> · version code 11</p>
-    <p><strong>The installed pilot puts Upcoming reminders on Home.</strong> It handles calendar events and tasks stored as events. Standalone task and phone call notifications remain unchanged. The separate COMMAND rebuild still needs its own device checks.</p>
+    <p><strong>The installed pilot now previews how an event rule changes alert times before you save.</strong> It handles calendar events and tasks stored as events. Standalone task and phone call notifications remain unchanged. The separate COMMAND rebuild still needs its own device checks.</p>
+
+    <h3>Timeline and event rules</h3>
+    <ul>
+      <li>Use the date picker, search and filters to narrow the loaded week. Open an event to see the rule in effect. Expand <strong>Original reminders</strong> to check each time against the saved rules. A gold outline marks the selected reminder.</li>
+      <li>Tap <strong>Muted</strong> to see the overlapping breaks, their calendars and their end times. A pencil opens the exact break with <strong>This occurrence</strong> selected. Cancel returns to the explanation. Earlier breaks outside the preview stay read-only.</li>
+      <li>Choose a new behavior and check <strong>Preview week</strong>. The counts show which alert times would be added or removed, including wrap-ups and effects on other calendars. A status change at the same time adds no new alert. A partial week only counts available data.</li>
+      <li>Tap an added or removed count to narrow the preview when possible. Expand an event to compare its times. <strong>Back to rule</strong> keeps the draft. <strong>Save rule</strong> applies the change and offers <strong>Undo</strong>.</li>
+    </ul>
 
     <h3>Home and upcoming reminders</h3>
     <ul>
@@ -85,10 +93,10 @@
     <h3>Verification for this build</h3>
     <ul>
       <li><strong>Physical foldable</strong> · A silent in-place update preserved calendar, notification and exact-alarm access. The installed APK matched the tested file. Android showed one calendar alarm at the same trigger time before and after the update. The foreground app stayed in place.</li>
-      <li><strong>Local checks</strong> · All 465 checks passed with zero skips, including 234 unit tests and 231 Robolectric tests. Simulations covered the cover and inner layouts, folding, reminder expiry, permission loss, sync and cancellation, and jumping into a 224-event timeline. Release lint, signing and alignment passed. The clean APK excluded the retired comparison classes and clips. All 1,075 regular audio files matched the earlier build byte for byte.</li>
-      <li><strong>Open checks</strong> · The installed build still needs hands-on UI, audible delivery, lock-screen, Bluetooth, extended idle and reboot checks. A scheduled alarm alone cannot establish delivery. The instrumentation APK was built but has not been run for this update.</li>
+      <li><strong>Local checks</strong> · All 601 tests passed with zero skips, including 275 unit tests and 326 Robolectric tests. Coverage includes overlapping breaks, exceptions, stale data, changing a draft, filter and selection recovery after a resize, and repeated clock times at the daylight saving transition. Release lint, APK signing and alignment passed. All 1,075 packaged audio clips matched the prior build.</li>
+      <li><strong>Open checks</strong> · The updated instrumentation package was built. The new timing filters still need an emulator run and hands-on phone checks. The install check verified scheduling only. Audible delivery, lock-screen behavior, Bluetooth, extended idle and reboot recovery remain unverified on this build.</li>
     </ul>
-    <p>Installed pilot APK SHA-256<br><code>80cf8a21bc8a5c35<wbr>1b1c6a89ff67d9f7<wbr>f8d4eebf2125b20d<wbr>cab27d3ffa5a40a8</code></p>
+    <p>Installed pilot APK SHA-256<br><code>0d2faf992fe7cac4<wbr>d3e6a4c8bb98068b<wbr>b5dfc008abafd170<wbr>facd6a6b5f1c3893</code></p>
 
     <h2 id="calendar-preview-24">Earlier pilot results for Calendar Preview 2.4</h2>
     <p class="muted">12 December 2026 · <code>app.command.calendarpreview</code> · version code 6</p>
