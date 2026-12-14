@@ -10,7 +10,7 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header>
-    <p class="muted">Project COMMAND · public repository · updated 2026-12-03 with the voice handshake and the accessibility page (M13c, amendment 43)</p>
+    <p class="muted">Project COMMAND · public repository · updated 2026-12-14 with the standalone Calendar Preview 2.9-dev pilot</p>
     <h1 id="main">Status</h1>
   </header>
   <main>
@@ -44,8 +44,8 @@
     </ul>
     <p>Because they return, the Firebase libraries and the <code>INTERNET</code> permission stay in the build. No code that runs today uses the network (<code>NoNetworkInRuntimeCodeTest</code>).</p>
 
-    <h2>Never run on a real phone</h2>
-    <p>Every check so far ran on emulators, which have no speaker and no phone maker's battery manager. Still owed, by the owner on their own phone (issue #4, and the listening of issue #2):</p>
+    <h2>Phone checks still open for the main app</h2>
+    <p>The rebuild still needs these checks on a physical phone (issues #4 and #2).</p>
     <ul>
       <li>A real phone ringing on time, including after a restart and after days of standby.</li>
       <li>The voice heard through a real speaker at the loudness targets, including the backup male voice for Stone.</li>
@@ -55,6 +55,84 @@
       <li>Listening for a spoken phrase at all, with the alarm quiet while it listens (every voice path ran only under Robolectric).</li>
       <li>Reading an NFC tag at all (most emulators have no NFC, so every NFC path ran only under Robolectric), and reading one over the lock screen, which depends on the phone maker and the Android version.</li>
     </ul>
+
+    <h2 id="calendar-preview-29">Standalone Calendar Preview 2.9-dev</h2>
+    <p class="muted">14 December 2026 · <code>app.command.calendarpreview</code> · version code 11</p>
+    <p><strong>Find and correct an earlier check-in without losing your place.</strong> The pilot handles calendar events and tasks saved as events. Phone calls and standalone task notifications are outside its scope. The separate COMMAND rebuild still needs its own device checks.</p>
+
+    <h3>Check-ins and live reminders</h3>
+    <ul>
+      <li>After your first check-in, open <strong>Check-ins</strong> from the menu. Tap Search or press Ctrl+F. Combine words from the title, source and answer, or enter an exact number such as <strong>#3</strong>. Clearing search returns you to your place.</li>
+      <li>Tap an entry to correct the answer. Save keeps its original time and number. If the new answer no longer matches, the entry leaves the filtered list. Back or Cancel discards the draft. Check-ins and searches stay in memory for this session.</li>
+      <li>A live reminder stays accessible while you search or edit. Opening it discards any unsaved correction. Save first to keep your change. Use the menu to return to unfinished reminders.</li>
+    </ul>
+
+    <h3>Reveille MAX</h3>
+    <p>Select <strong>Reveille MAX</strong> for a calendar to replace advance reminders with one spoken alert five minutes before the event. An existing start-time reminder stays in place. Narrower exceptions and protected breaks still apply.</p>
+    <p>Only MAX uses louder recordings and repeats the directive. Opening the reminder keeps the voice going. Begin the handshake to silence it, then finish the handshake to start the timer. The alert still respects its deadline, calendar changes and audio interruptions.</p>
+
+    <h3>Timeline and event rules</h3>
+    <ul>
+      <li>Use the date picker, search and filters to narrow the loaded week. Open an event to see the rule in effect. Expand <strong>Original reminders</strong> to check each time against the saved rules. A gold outline marks the selected reminder.</li>
+      <li>Tap <strong>Muted</strong> to see the overlapping breaks, their calendars and their end times. A pencil opens the exact break with <strong>This occurrence</strong> selected. Cancel returns to the explanation. Earlier breaks outside the preview stay read-only.</li>
+      <li>Choose a new behavior and check <strong>Preview week</strong>. The counts show which alert times would be added or removed, including wrap-ups and effects on other calendars. A status change at the same time adds no new alert. A partial week only counts available data.</li>
+      <li>Tap an added or removed count to narrow the preview when possible. Expand an event to compare its times. <strong>Back to rule</strong> keeps the draft. <strong>Save rule</strong> applies the change and offers <strong>Undo</strong>.</li>
+    </ul>
+
+    <h3>Home and upcoming reminders</h3>
+    <ul>
+      <li>Home shows the next calendar check or retry and any delivery warning. Event titles stay hidden until you open the preview. Voice and practice shortcuts share a compact panel.</li>
+      <li>Open <strong>Upcoming reminders</strong> to browse eligible alerts and wrap-ups by reminder date. Tap a row to see the event start, calendar and suggested first step. Tap again to collapse it. Folding the screen keeps the selection.</li>
+      <li><strong>Show in timeline</strong> clears the previous filter and highlights that reminder. Early reminders for events beyond the displayed week show the start time without a timeline link. Quiet and Review events remain available in the timeline.</li>
+      <li>The preview uses the last calendar read. Past reminder times drop off while browsing. Tap <strong>Sync</strong> after calendar edits or a date or time zone change. A successful sync returns to the preview. Opening a row is silent and leaves delivered alerts available.</li>
+    </ul>
+
+    <h3>Using Voice Studio</h3>
+    <ul>
+      <li>Open <strong>Voice &amp; handshake</strong> to choose a director, preset, voice, handshake and optional gentler break delivery. Use <strong>Hear Voice</strong> for the current line. In Soundboard, tap a phrase to play it, tap it again to stop or choose another phrase to switch. Calendar and practice alerts take priority over previews.</li>
+      <li>Choose a handshake and tap <strong>Try</strong> for silent practice. All seven methods are available. A break cue uses wrap-up wording. Folding keeps completed steps and typed text in memory. An interrupted hold starts over. Practice ends before a timer or check-in starts.</li>
+      <li><strong>Save profile</strong> updates practice settings. <strong>Apply to live alerts</strong> asks for confirmation before changing future reminders. Incoming reminders close unfinished practice and confirmation dialogs. Custom opening lines use offline speech and stay out of live alerts.</li>
+      <li>The MAX comparison and its 100 sample clips remain in the separate portable sampler. Regular presets, Soundboard and practice alerts remain available in the app.</li>
+    </ul>
+
+    <h3>Using the calendar</h3>
+    <ul>
+      <li>Search the loaded week by event or calendar name from the menu, the Timeline toolbar or Ctrl+F. Filters and date counts follow the results. Closing search returns to the previous section. Searching does not change alert rules.</li>
+      <li>Quick starts and custom practice missions can be minimized and resumed separately. A pending live reminder stays accessible while editing or browsing.</li>
+    </ul>
+
+    <h3>Verification for this build</h3>
+    <ul>
+      <li><strong>Physical foldable</strong> · The silent in-place update matched the tested APK by SHA-256. Two checks confirmed one calendar wake-up at the original time, both maintenance jobs, unchanged alarm volume and continued calendar, notification and exact-alarm access. No test alert was triggered.</li>
+      <li><strong>Local tests</strong> · All 870 passed with zero skips, including 293 unit tests and 577 Robolectric tests. Coverage includes search after a fold, keeping an unsaved answer, permission loss and a live MAX reminder during editing. Another 53 offline checks covered the recovery observer and installation checks.</li>
+      <li><strong>Release build</strong> · Android lint, APK signature, alignment and package integrity passed. All 1,075 regular cues and 30 MAX recordings matched their source files. The signer matched the previous phone installation.</li>
+      <li><strong>Android 16 emulator</strong> · The first run stopped at Check-ins during Android system errors. After clearing a system dialog, the same APK passed all 47 checks at each of two screen widths. The test used a practice entry and verified search, cancellation, saving a correction and returning Home. Host audio was disabled.</li>
+      <li><strong>Open checks</strong> · The installation checks did not exercise hands-on use, audible delivery, lock-screen behavior, Bluetooth, extended idle or reboot recovery on this phone.</li>
+    </ul>
+    <p>Installed pilot APK SHA-256<br><code>070de01da5b0904f<wbr>32770061d5b44ae8<wbr>7cbe34b2a2d8dc1c<wbr>814305ba8deb5a31</code></p>
+
+    <h2 id="calendar-preview-24">Earlier pilot results for Calendar Preview 2.4</h2>
+    <p class="muted">12 December 2026 · <code>app.command.calendarpreview</code> · version code 6</p>
+    <p><strong>The 2.4 pilot guidance was to keep existing calendar notifications enabled.</strong> The preview installs alongside COMMAND. Its results apply only to this separate package. The main app still needs the phone checks listed above.</p>
+
+    <h3>What changed</h3>
+    <ul>
+      <li>The preview recognizes breaks within ordinary calendars and remembers exceptions. Eligible breaks get a five-minute wrap-up. During a protected break, only explicitly allowed reminders can interrupt.</li>
+      <li>Six built-in directors use task-specific cues and selectable handshakes. Regular delivery is the default. A gentler break voice is optional. A timed practice session can resume after an interruption.</li>
+      <li>Live reminders require separate confirmation. Reading the calendar or running a practice alert leaves delivery off. The preview checks the calendar again before speaking, groups simultaneous reminders and skips reminders over 90 seconds late. It speaks a task category and keeps event titles out of notifications.</li>
+    </ul>
+
+    <h3>What the checks established</h3>
+    <ul>
+      <li><strong>Local build.</strong> All 128 unit tests passed with none skipped. Release lint reported no issues. The APK passed signature and alignment checks.</li>
+      <li><strong>Android 17 emulator.</strong> All 44 live-delivery checks passed. In a synthetic calendar, a call and a sports broadcast shared a reminder time. Only the call triggered a cue. The broadcast stayed in Review. Dispatch was 25 ms after the scheduled time in this run. A stale callback did not repeat it. Tapping the notification opened the call handshake. Host audio was disabled.</li>
+      <li><strong>Calendar edit.</strong> Moving a test event by six minutes moved the pending Android alarm by six minutes. Periodic recovery over time remains unverified.</li>
+      <li><strong>Physical phone.</strong> An in-place update from 2.2 preserved calendar, notification and exact-alarm access. The installed APK matched the tested digest. Live delivery remained off with no preview alarms or calendar jobs pending. The phone did not run a spoken 2.4 trial.</li>
+    </ul>
+    <p>Tested pilot APK SHA-256<br><code>6b23c140ddf7ce2c<wbr>0d7c8f0480b0ee5d<wbr>262d8fc5c6e8dbad<wbr>f189eaca6f03ff9c</code></p>
+
+    <h3>Open checks recorded for 2.4</h3>
+    <p>The emulator system interface stopped responding during a separate manual confirmation check and the restart test stalled. Repeat the confirmation and reboot checks. Verify locked-screen delivery, speaker and Bluetooth audibility, prolonged idle, calendar deletions, permission loss and restoration, and repeated reminders on a physical device.</p>
 
     <h2>Repository facts</h2>
     <table>
