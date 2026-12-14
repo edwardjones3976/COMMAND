@@ -10,7 +10,7 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header>
-    <p class="muted">Project COMMAND · public repository · updated 2026-12-13 with the standalone Calendar Preview 2.9-dev pilot</p>
+    <p class="muted">Project COMMAND · public repository · updated 2026-12-14 with the standalone Calendar Preview 2.9-dev pilot</p>
     <h1 id="main">Status</h1>
   </header>
   <main>
@@ -57,8 +57,19 @@
     </ul>
 
     <h2 id="calendar-preview-29">Standalone Calendar Preview 2.9-dev</h2>
-    <p class="muted">13 December 2026 · <code>app.command.calendarpreview</code> · version code 11</p>
-    <p><strong>The installed pilot now previews how an event rule changes alert times before you save.</strong> It handles calendar events and tasks stored as events. Standalone task and phone call notifications remain unchanged. The separate COMMAND rebuild still needs its own device checks.</p>
+    <p class="muted">14 December 2026 · <code>app.command.calendarpreview</code> · version code 11</p>
+    <p><strong>Find and correct an earlier check-in without losing your place.</strong> The pilot handles calendar events and tasks saved as events. Phone calls and standalone task notifications are outside its scope. The separate COMMAND rebuild still needs its own device checks.</p>
+
+    <h3>Check-ins and live reminders</h3>
+    <ul>
+      <li>After your first check-in, open <strong>Check-ins</strong> from the menu. Tap Search or press Ctrl+F. Combine words from the title, source and answer, or enter an exact number such as <strong>#3</strong>. Clearing search returns you to your place.</li>
+      <li>Tap an entry to correct the answer. Save keeps its original time and number. If the new answer no longer matches, the entry leaves the filtered list. Back or Cancel discards the draft. Check-ins and searches stay in memory for this session.</li>
+      <li>A live reminder stays accessible while you search or edit. Opening it discards any unsaved correction. Save first to keep your change. Use the menu to return to unfinished reminders.</li>
+    </ul>
+
+    <h3>Reveille MAX</h3>
+    <p>Select <strong>Reveille MAX</strong> for a calendar to replace advance reminders with one spoken alert five minutes before the event. An existing start-time reminder stays in place. Narrower exceptions and protected breaks still apply.</p>
+    <p>Only MAX uses louder recordings and repeats the directive. Opening the reminder keeps the voice going. Begin the handshake to silence it, then finish the handshake to start the timer. The alert still respects its deadline, calendar changes and audio interruptions.</p>
 
     <h3>Timeline and event rules</h3>
     <ul>
@@ -92,11 +103,13 @@
 
     <h3>Verification for this build</h3>
     <ul>
-      <li><strong>Physical foldable</strong> · A silent in-place update preserved calendar, notification and exact-alarm access. The installed APK matched the tested file. Android showed one calendar alarm at the same trigger time before and after the update. The foreground app stayed in place.</li>
-      <li><strong>Local checks</strong> · All 601 tests passed with zero skips, including 275 unit tests and 326 Robolectric tests. Coverage includes overlapping breaks, exceptions, stale data, changing a draft, filter and selection recovery after a resize, and repeated clock times at the daylight saving transition. Release lint, APK signing and alignment passed. All 1,075 packaged audio clips matched the prior build.</li>
-      <li><strong>Open checks</strong> · The updated instrumentation package was built. The new timing filters still need an emulator run and hands-on phone checks. The install check verified scheduling only. Audible delivery, lock-screen behavior, Bluetooth, extended idle and reboot recovery remain unverified on this build.</li>
+      <li><strong>Physical foldable</strong> · The silent in-place update matched the tested APK by SHA-256. Two checks confirmed one calendar wake-up at the original time, both maintenance jobs, unchanged alarm volume and continued calendar, notification and exact-alarm access. No test alert was triggered.</li>
+      <li><strong>Local tests</strong> · All 870 passed with zero skips, including 293 unit tests and 577 Robolectric tests. Coverage includes search after a fold, keeping an unsaved answer, permission loss and a live MAX reminder during editing. Another 53 offline checks covered the recovery observer and installation checks.</li>
+      <li><strong>Release build</strong> · Android lint, APK signature, alignment and package integrity passed. All 1,075 regular cues and 30 MAX recordings matched their source files. The signer matched the previous phone installation.</li>
+      <li><strong>Android 16 emulator</strong> · The first run stopped at Check-ins during Android system errors. After clearing a system dialog, the same APK passed all 47 checks at each of two screen widths. The test used a practice entry and verified search, cancellation, saving a correction and returning Home. Host audio was disabled.</li>
+      <li><strong>Open checks</strong> · The installation checks did not exercise hands-on use, audible delivery, lock-screen behavior, Bluetooth, extended idle or reboot recovery on this phone.</li>
     </ul>
-    <p>Installed pilot APK SHA-256<br><code>0d2faf992fe7cac4<wbr>d3e6a4c8bb98068b<wbr>b5dfc008abafd170<wbr>facd6a6b5f1c3893</code></p>
+    <p>Installed pilot APK SHA-256<br><code>070de01da5b0904f<wbr>32770061d5b44ae8<wbr>7cbe34b2a2d8dc1c<wbr>814305ba8deb5a31</code></p>
 
     <h2 id="calendar-preview-24">Earlier pilot results for Calendar Preview 2.4</h2>
     <p class="muted">12 December 2026 · <code>app.command.calendarpreview</code> · version code 6</p>
